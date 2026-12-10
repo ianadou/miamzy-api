@@ -19,7 +19,7 @@ final class RenderProblem
             $exception instanceof MalformedJsonException => $this->typed($request, ProblemType::InvalidJson),
             $exception instanceof ValidationException => $this->typed($request, ProblemType::ValidationError, ['errors' => $this->fieldErrors($exception)]),
             $exception instanceof NotFoundHttpException => $this->typed($request, ProblemType::NotFound),
-            $exception instanceof ProblemException => $this->typed($request, $exception->type, ['detail' => $exception->getMessage()]),
+            $exception instanceof ProblemException => $this->typed($request, $exception->type, ['detail' => $exception->getMessage()], $exception->getHeaders()),
             $exception instanceof HttpExceptionInterface => $this->generic($request, $exception),
             default => $this->typed($request, ProblemType::InternalError),
         };
@@ -27,10 +27,11 @@ final class RenderProblem
 
     /**
      * @param  array<string, mixed>  $extensions
+     * @param  array<string, mixed>  $headers
      */
-    private function typed(Request $request, ProblemType $type, array $extensions = []): JsonResponse
+    private function typed(Request $request, ProblemType $type, array $extensions = [], array $headers = []): JsonResponse
     {
-        return $this->problem($request, $type->status(), $type->uri(), $type->title(), $extensions);
+        return $this->problem($request, $type->status(), $type->uri(), $type->title(), $extensions, $headers);
     }
 
     private function generic(Request $request, HttpExceptionInterface $exception): JsonResponse
