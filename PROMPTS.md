@@ -14,7 +14,7 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai demandé à l'IA :** proposer une stack PHP et rédiger un premier contrat OpenAPI pour les 5 routes (unités des prix, format des dates, forme des erreurs), puis discuter de l'architecture complète avant d'écrire du code.
 
-**Ce qu'elle a bien fait :** _à compléter_
+**Ce qu'elle a bien fait :** elle a rédigé un contrat OpenAPI complet avant le code (unités en centimes, dates ISO 8601 UTC, erreurs RFC 9457) et a présenté chaque choix d'architecture avec ses options et leurs coûts (Docker Compose, FrankenPHP, contrôleurs fins, Eloquent strict). Elle a aussi mis en place la CI qui lance `docker compose up --wait` puis les mêmes vérifications que `composer check` en local.
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Framework : elle proposait Slim, j'ai choisi Laravel. Je n'en avais jamais fait (je viens de Symfony) : ce projet me sert à découvrir le framework et ses notions, avec l'IA pour m'expliquer chaque élément.
@@ -32,7 +32,7 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai demandé à l'IA :** proposer les tables qui servent le contrat (utilisateurs, restaurants, plats, commandes, lignes, paiements), puis un jeu de données d'au moins 20 restaurants et 5000 commandes, chargé au premier démarrage.
 
-**Ce qu'elle a bien fait :** _à compléter_
+**Ce qu'elle a bien fait :** elle a proposé de recopier le nom et le prix du plat dans chaque ligne de commande (un prix modifié plus tard ne change pas une commande passée) et de poser des garde-fous en base (`CHECK`, index unique sur `payments.order_id`). Le jeu de données s'insère par lots avec une graine fixe et ne se recharge pas s'il existe déjà.
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Je lui ai rappelé de travailler en TDD : elle allait écrire le seeder sans test. Les tests ont été écrits d'abord, vus en échec, puis le code ; chaque test a ensuite été vérifié en sabotant le code qu'il protège.
@@ -44,7 +44,7 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai demandé à l'IA :** des erreurs qui disent la vérité (404, 400 et 422 au bon endroit, jamais de 500 pour une faute du client), toutes sous une seule forme, selon la meilleure pratique.
 
-**Ce qu'elle a bien fait :** _à compléter_
+**Ce qu'elle a bien fait :** elle a regroupé toutes les erreurs dans un seul point de rendu (`RenderProblem`) au format RFC 9457, et a justifié par la RFC 9110 le `422` pour une référence inexistante dans le corps. Une erreur inattendue renvoie un `500` sans détail même avec `APP_DEBUG=true`, l'exception restant dans les logs.
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Type de branche : elle proposait `feat/`, je lui ai demandé pourquoi pas `fix/`. Elle a distingué les deux : la couche d'erreurs est nouvelle (`feat`), les 500 existants sont des défauts (`fix`). J'ai retenu une seule branche `feat/erreurs-rfc9457`, chaque commit gardant son vrai type.
@@ -56,7 +56,7 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai demandé à l'IA :** une liste qui ne lit que la page demandée, avec une taille de page plafonnée, et la preuve que c'est bien le cas.
 
-**Ce qu'elle a bien fait :** _à compléter_
+**Ce qu'elle a bien fait :** elle a choisi une pagination par curseur et l'a prouvée de deux façons : un test qui vérifie qu'une seule requête SQL part avec `limit n+1`, et un `EXPLAIN ANALYZE` qui montre 21 lignes lues sur 5000 grâce à l'index de la clé primaire.
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Nom de branche : elle proposait `feat/pagination-plafonnee`, j'ai choisi `feat/pagination`, plus court.
@@ -66,7 +66,7 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai demandé à l'IA :** que le même paiement envoyé plusieurs fois avec la même clé ne débite qu'une fois et renvoie la même réponse, qu'un paiement sans clé soit refusé avec un message clair, et les preuves demandées par le TP.
 
-**Ce qu'elle a bien fait :** _à compléter_
+**Ce qu'elle a bien fait :** elle a traité les cas que le sujet ne citait pas : deux envois simultanés avec la même clé (`409` `request-in-progress`), la même clé avec un corps différent (`422`), une erreur `500` qui libère la clé, et la purge automatique des clés après 24 heures.
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Clé différente : le TP dit qu'une clé différente crée un nouveau paiement, ce qui contredit notre règle « une commande ne se paie qu'une fois ». J'ai gardé le `409` sur une commande déjà payée, et la démonstration de la nouvelle clé se fait sur une autre commande.
@@ -75,7 +75,7 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai demandé à l'IA :** que le profil ne renvoie ni l'e-mail, ni le téléphone, ni le mot de passe, qu'aucune autre route ne renvoie un utilisateur complet, et qu'une colonne ajoutée plus tard ne puisse pas sortir par accident.
 
-**Ce qu'elle a bien fait :** _à compléter_
+**Ce qu'elle a bien fait :** elle a proposé une liste blanche à trois niveaux (la Query ne lit que les colonnes publiques, la Resource nomme chaque champ, le contrat fermé par `additionalProperties: false`), et un test qui cherche l'e-mail, le téléphone et le hash dans toutes les valeurs des réponses.
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien à corriger sur cette étape : j'ai validé la liste blanche (Query, Resource, contrat fermé) plutôt qu'un `$hidden` sur le modèle.
@@ -84,7 +84,7 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai demandé à l'IA :** refuser un client trop rapide avec un `429` qui dit quand réessayer, sans bloquer les autres clients ni toucher la base, et un compteur qui reste juste avec 3 serveurs.
 
-**Ce qu'elle a bien fait :** _à compléter_
+**Ce qu'elle a bien fait :** elle a placé le compteur avant tout accès à la base, prouvé par un test qui vérifie un journal SQL vide sur un `429`, et a relevé le piège de `X-Forwarded-For` : il n'est lu que s'il vient d'un proxy de confiance listé dans `TRUSTED_PROXIES`.
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien à corriger sur cette étape : j'ai validé le comptage par adresse IP dans Redis, 120 lectures et 20 écritures par minute.
@@ -93,7 +93,7 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai demandé à l'IA :** ajouter les codes promo sans casser les applis déjà installées : une commande avec code a un prix qui en tient compte, une commande sans code fonctionne exactement comme avant, aucun champ renommé ni supprimé, contrat mis à jour.
 
-**Ce qu'elle a bien fait :** _à compléter_
+**Ce qu'elle a bien fait :** elle a gardé `totalCents` comme montant à payer et ajouté les nouveaux champs à côté, pour que les applis déjà installées affichent et paient le bon montant sans mise à jour ; le contrat passe en `1.1.0` sans `/v2`.
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien à corriger sur cette étape : j'ai validé un code invalide refusé en `422` plutôt qu'ignoré, et les nouveaux champs toujours présents dans la réponse.
@@ -103,7 +103,7 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai demandé à l'IA :** choisir les 6 tests à garder si on n'avait le temps que pour 6, dire ce que chacun vérifie au-delà du statut, prouver qu'un sabotage les fait échouer, et écrire un README qui explique comment lancer l'API et les tests.
 
-**Ce qu'elle a bien fait :** _à compléter_
+**Ce qu'elle a bien fait :** elle a remarqué que le double paiement est bloqué trois fois (middleware, `409`, index unique) et que le test qui compte les paiements ne pouvait donc pas rougir en retirant une seule protection ; elle a gardé à la place le test du rejeu, qui rougit dès que le middleware est retiré.
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien à corriger sur cette étape : j'ai validé les 6 tests, le groupe `filet` et un README limité au lancement de l'API et des tests.
@@ -112,7 +112,7 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai demandé à l'IA :** proposer la ressource et la méthode pour la position du livreur, décider s'il faut garder toutes les positions et quelle limite appliquer par livreur, puis prouver par une démo à deux livreurs qu'un livreur trop rapide reçoit des `429` sans ralentir les autres.
 
-**Ce qu'elle a bien fait :** _à compléter_
+**Ce qu'elle a bien fait :** elle a découvert pendant la démo que des requêtes vraiment simultanées dépassent la limite (environ 37 sur 30) et l'a expliqué et documenté au lieu de le cacher. Elle a aussi repéré que les 2 alertes de `composer audit` étaient des faux positifs de Packagist, en comparant avec les fiches GitHub.
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien à corriger sur cette étape : j'ai validé le `PUT` sur la position courante, la dernière position seule gardée 2 minutes, et la limite de 30 positions par minute comptée par livreur.
