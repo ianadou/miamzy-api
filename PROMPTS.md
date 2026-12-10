@@ -37,3 +37,5 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Je lui ai rappelé de travailler en TDD : elle allait écrire le seeder sans test. Les tests ont été écrits d'abord, vus en échec, puis le code ; chaque test a ensuite été vérifié en sabotant le code qu'il protège.
 - Avec le TDD, le périmètre s'est resserré : les relations Eloquent et les factories arriveront avec les tests des routes qui en ont besoin.
+- Routes : toujours en TDD, chaque test vu en échec puis vérifié par sabotage. Le premier test de route a révélé une erreur de l'IA dans la branche qualité : elle avait retiré `withMiddleware()` de `bootstrap/app.php` en le croyant vide, ce qui supprimait tous les middlewares ; remis.
+- Sécurité : le relecteur automatique a signalé l'absence d'authentification (lecture de n'importe quelle commande, commande ou paiement au nom d'un autre). C'est le périmètre du TP ; j'ai demandé que le risque soit écrit dans DECISIONS plutôt que passé sous silence.
