@@ -70,3 +70,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Clé différente : le TP dit qu'une clé différente crée un nouveau paiement, ce qui contredit notre règle « une commande ne se paie qu'une fois ». J'ai gardé le `409` sur une commande déjà payée, et la démonstration de la nouvelle clé se fait sur une autre commande.
+
+## Étape 5: Un profil sans fuite
+
+**Ce que j'ai demandé à l'IA :** que le profil ne renvoie ni l'e-mail, ni le téléphone, ni le mot de passe, qu'aucune autre route ne renvoie un utilisateur complet, et qu'une colonne ajoutée plus tard ne puisse pas sortir par accident.
+
+**Ce qu'elle a bien fait :** _à compléter_
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien à corriger sur cette étape : j'ai validé la liste blanche (Query, Resource, contrat fermé) plutôt qu'un `$hidden` sur le modèle.
