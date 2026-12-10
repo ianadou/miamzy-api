@@ -12,6 +12,7 @@ enum ProblemType: string
     case IdempotencyKeyReused = 'idempotency-key-reused';
     case RequestInProgress = 'request-in-progress';
     case Conflict = 'conflict';
+    case TooManyRequests = 'too-many-requests';
 
     public function uri(): string
     {
@@ -25,6 +26,7 @@ enum ProblemType: string
             self::NotFound => 404,
             self::RequestInProgress, self::Conflict => 409,
             self::ValidationError, self::IdempotencyKeyReused => 422,
+            self::TooManyRequests => 429,
             self::InternalError => 500,
         };
     }
@@ -40,6 +42,7 @@ enum ProblemType: string
             self::IdempotencyKeyReused => "Clé d'idempotence déjà utilisée",
             self::RequestInProgress => 'Requête en cours de traitement',
             self::Conflict => 'Conflit',
+            self::TooManyRequests => 'Trop de requêtes',
         };
     }
 }

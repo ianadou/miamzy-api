@@ -8,6 +8,11 @@ return [
 
     'idempotency_ttl_hours' => (int) env('MIAMZY_IDEMPOTENCY_TTL_HOURS', 24),
 
+    'rate_limit' => [
+        'reads' => (int) env('MIAMZY_RATE_LIMIT_READS', 120),
+        'writes' => (int) env('MIAMZY_RATE_LIMIT_WRITES', 20),
+    ],
+
     'seed' => [
         'restaurants' => 20,
         'dishes_per_restaurant' => 10,
