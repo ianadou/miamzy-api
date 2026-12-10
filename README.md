@@ -1,58 +1,41 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# API Miamzy
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+[![CI](https://github.com/ianadou/miamzy-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ianadou/miamzy-api/actions/workflows/ci.yml)
 
-## About Laravel
+API de commande de repas (Laravel, PostgreSQL, Redis), décrite par le contrat [`openapi.yaml`](openapi.yaml).
+Projet du TP Web Services, partie 2 : choix dans [`DECISIONS.md`](DECISIONS.md), usage de l'IA dans [`PROMPTS.md`](PROMPTS.md), preuves dans [`preuves/`](preuves/).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Prérequis
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Docker avec Docker Compose. Rien d'autre à installer : PHP, PostgreSQL et Redis tournent dans des conteneurs.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Lancer l'API
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+docker compose up --wait
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Au premier lancement, la commande crée `.env` depuis `.env.example`, migre la base et la remplit (volumes dans [`config/miamzy.php`](config/miamzy.php)).
 
-## Contributing
+| Service | Adresse par défaut |
+|---|---|
+| API | http://localhost:8080/v1 |
+| Documentation du contrat (Redoc) | http://localhost:8081 |
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Les ports se changent avec `APP_PORT` et `DOCS_PORT`. Sous Linux, si votre utilisateur n'a pas l'UID 1000, lancez avec `HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up --wait`.
 
-## Code of Conduct
+Pour essayer à la main : collection [Bruno](https://www.usebruno.com/) dans [`bruno/`](bruno/), environnement `local`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Lancer les tests
 
-## Security Vulnerabilities
+```bash
+docker compose exec app composer test
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Seulement les 6 tests du filet de sécurité (étape 8) :
 
-## License
+```bash
+docker compose exec app composer test -- --group=filet
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+`docker compose exec app composer check` lance les mêmes vérifications que la CI ([`docs/ci.md`](docs/ci.md)).

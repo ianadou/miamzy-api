@@ -98,3 +98,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien à corriger sur cette étape : j'ai validé un code invalide refusé en `422` plutôt qu'ignoré, et les nouveaux champs toujours présents dans la réponse.
 - Façon de travailler : je lui ai demandé de créer directement les requêtes Bruno de preuve une fois le code vérifié, sans attendre mon accord.
+
+## Étape 8: Le filet de sécurité
+
+**Ce que j'ai demandé à l'IA :** choisir les 6 tests à garder si on n'avait le temps que pour 6, dire ce que chacun vérifie au-delà du statut, prouver qu'un sabotage les fait échouer, et écrire un README qui explique comment lancer l'API et les tests.
+
+**Ce qu'elle a bien fait :** _à compléter_
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien à corriger sur cette étape : j'ai validé les 6 tests, le groupe `filet` et un README limité au lancement de l'API et des tests.
