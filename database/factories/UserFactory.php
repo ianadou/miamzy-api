@@ -19,6 +19,7 @@ final class UserFactory extends Factory
         return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
+            'phone' => fake()->e164PhoneNumber(),
             'password' => Hash::make(fake()->password()),
         ];
     }
