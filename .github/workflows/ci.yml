@@ -38,10 +38,24 @@ jobs:
           restore-keys: vendor-
 
       - name: Démarrer le projet
+        id: demarrage
         run: docker compose up --wait
 
-      - name: composer check
-        run: docker compose exec -T app composer check
+      - name: Style (Pint)
+        if: ${{ !cancelled() && steps.demarrage.outcome == 'success' }}
+        run: docker compose exec -T app composer lint
+
+      - name: Analyse statique (Larastan)
+        if: ${{ !cancelled() && steps.demarrage.outcome == 'success' }}
+        run: docker compose exec -T app composer analyse
+
+      - name: Audit des dépendances
+        if: ${{ !cancelled() && steps.demarrage.outcome == 'success' }}
+        run: docker compose exec -T app composer audit
+
+      - name: Tests
+        if: ${{ !cancelled() && steps.demarrage.outcome == 'success' }}
+        run: docker compose exec -T app composer test
 
       - name: Afficher les logs en cas d'échec
         if: failure()
