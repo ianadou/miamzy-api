@@ -1,0 +1,21 @@
+meta {
+  name: Commande introuvable (404)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/orders/999999
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 404
+}
+
+tests {
+  test("répond en application/problem+json", function () {
+    expect(res.getHeader("content-type")).to.equal("application/problem+json");
+  });
+}

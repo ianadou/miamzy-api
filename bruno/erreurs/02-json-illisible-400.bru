@@ -1,0 +1,29 @@
+meta {
+  name: JSON illisible (400)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/orders
+  body: text
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:text {
+  {"userId": 1,
+}
+
+assert {
+  res.status: eq 400
+}
+
+tests {
+  test("répond en application/problem+json", function () {
+    expect(res.getHeader("content-type")).to.equal("application/problem+json");
+  });
+}
