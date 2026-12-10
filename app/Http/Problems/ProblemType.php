@@ -8,6 +8,9 @@ enum ProblemType: string
     case ValidationError = 'validation-error';
     case NotFound = 'not-found';
     case InternalError = 'internal-error';
+    case MissingIdempotencyKey = 'missing-idempotency-key';
+    case IdempotencyKeyReused = 'idempotency-key-reused';
+    case RequestInProgress = 'request-in-progress';
 
     public function uri(): string
     {
@@ -17,9 +20,10 @@ enum ProblemType: string
     public function status(): int
     {
         return match ($this) {
-            self::InvalidJson => 400,
-            self::ValidationError => 422,
+            self::InvalidJson, self::MissingIdempotencyKey => 400,
             self::NotFound => 404,
+            self::RequestInProgress => 409,
+            self::ValidationError, self::IdempotencyKeyReused => 422,
             self::InternalError => 500,
         };
     }
@@ -31,6 +35,9 @@ enum ProblemType: string
             self::ValidationError => 'Requête invalide',
             self::NotFound => 'Ressource introuvable',
             self::InternalError => 'Erreur interne',
+            self::MissingIdempotencyKey => "Clé d'idempotence manquante",
+            self::IdempotencyKeyReused => "Clé d'idempotence déjà utilisée",
+            self::RequestInProgress => 'Requête en cours de traitement',
         };
     }
 }
