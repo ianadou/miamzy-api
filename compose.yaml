@@ -1,0 +1,65 @@
+name: miamzy
+
+x-app: &app
+  build: .
+  image: miamzy-app
+  volumes:
+    - .:/app:z
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-miamzy}
+      POSTGRES_USER: ${DB_USERNAME:-miamzy}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-miamzy}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+
+  redis:
+    image: redis:8.12-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+
+  setup:
+    <<: *app
+    command: ["sh", "docker/setup.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://localhost:8080/up"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+
+  docs:
+    image: redocly/redoc:3.3.0
+    environment:
+      SPEC_URL: openapi.yaml
+      PAGE_TITLE: API Miamzy
+    volumes:
+      - ./openapi.yaml:/usr/share/nginx/html/openapi.yaml:ro,z
+    ports:
+      - "${DOCS_PORT:-8081}:80"
+
+volumes:
+  db-data:
