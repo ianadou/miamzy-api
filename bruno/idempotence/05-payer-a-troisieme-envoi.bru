@@ -1,0 +1,31 @@
+meta {
+  name: Payer A (3e envoi, même clé)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/orders/{{orderA}}/payments
+  body: json
+  auth: none
+}
+
+headers {
+  Idempotency-Key: {{idemKey}}
+}
+
+body:json {
+  {
+    "method": "card"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  test("rejoue la première réponse à l'identique", function () {
+    expect(JSON.stringify(res.body)).to.equal(bru.getVar("firstPayment"));
+  });
+}

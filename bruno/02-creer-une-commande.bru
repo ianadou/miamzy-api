@@ -28,3 +28,11 @@ vars:post-response {
 assert {
   res.status: eq 201
 }
+
+script:post-response {
+  const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    return (c === "x" ? r : (r % 4) + 8).toString(16);
+  });
+  bru.setVar("idempotencyKey", uuid());
+}
