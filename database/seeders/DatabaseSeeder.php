@@ -23,6 +23,7 @@ final class DatabaseSeeder extends Seeder
             UserSeeder::class,
             OrderSeeder::class,
             PromoCodeSeeder::class,
+            CourierSeeder::class,
         ]));
     }
 }

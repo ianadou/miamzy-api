@@ -21,5 +21,9 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(config()->integer("miamzy.rate_limit.{$access}"))->by($access.':'.$request->ip());
         });
+
+        RateLimiter::for('positions', function (Request $request) {
+            return Limit::perMinute(config()->integer('miamzy.rate_limit.positions'))->by((string) $request->route('courierId'));
+        });
     }
 }

@@ -26,6 +26,8 @@ Les ports se changent avec `APP_PORT` et `DOCS_PORT`. Sous Linux, si votre utili
 
 Pour essayer à la main : collection [Bruno](https://www.usebruno.com/) dans [`bruno/`](bruno/), environnement `local`.
 
+Démo de l'étape 9, deux livreurs simulés : `scripts/demo-livreurs.sh` (sur une autre adresse : `MIAMZY_API_URL=http://hôte:port/v1 scripts/demo-livreurs.sh`).
+
 ## Lancer les tests
 
 ```bash

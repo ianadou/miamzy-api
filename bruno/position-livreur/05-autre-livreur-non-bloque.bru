@@ -1,0 +1,28 @@
+meta {
+  name: Autre livreur non bloqué
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/couriers/{{courierId}}/position
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "latitude": 45.7578,
+    "longitude": 4.832
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("accepte la position malgré le livreur bloqué à la même adresse IP", function () {
+    expect(res.body.courierId).to.equal(Number(bru.getEnvVar("courierId")));
+  });
+}

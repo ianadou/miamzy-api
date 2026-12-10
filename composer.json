@@ -65,6 +65,14 @@
         "sort-packages": true,
         "allow-plugins": {
             "php-http/discovery": true
+        },
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "GHSA-5wcm-3v2w-8362": "Faux positif de Packagist, voir DECISIONS.md (étape 9)",
+                    "GHSA-78fx-h6xr-vch4": "Faux positif de Packagist, voir DECISIONS.md (étape 9)"
+                }
+            }
         }
     },
     "minimum-stability": "stable",

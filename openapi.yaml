@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: API Miamzy
-  version: 1.1.0
+  version: 1.2.0
   description: |
     API de commande de repas Miamzy.
 
@@ -15,6 +15,7 @@ info:
       `not-found`, `conflict`, `request-in-progress`, `too-many-requests`, `internal-error`.
     - Limite de requêtes par adresse IP : 120 lectures et 20 écritures par minute.
       Au-delà : `429` avec l'en-tête `Retry-After` (secondes).
+      Exception : l'envoi de position d'un livreur est limité par livreur (voir la route).
     - Pas d'authentification dans cette version.
 servers:
   - url: http://localhost:8080/v1
@@ -186,10 +187,70 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /couriers/{courierId}/position:
+    put:
+      summary: Envoyer la position courante d'un livreur
+      description: |
+        Remplace la dernière position connue (pas d'historique). Le téléphone du livreur l'envoie toutes les 5 secondes.
+        Limite comptée par livreur, et non par adresse IP : 30 positions par minute par défaut.
+        Une position non renouvelée pendant 2 minutes (par défaut) est oubliée.
+      operationId: updateCourierPosition
+      parameters:
+        - $ref: '#/components/parameters/CourierId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCourierPositionRequest'
+      responses:
+        '200':
+          description: La position enregistrée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourierPosition'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      summary: Voir la dernière position d'un livreur
+      operationId: showCourierPosition
+      parameters:
+        - $ref: '#/components/parameters/CourierId'
+      responses:
+        '200':
+          description: La dernière position connue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourierPosition'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   parameters:
     OrderId:
       name: orderId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+
+    CourierId:
+      name: courierId
       in: path
       required: true
       schema:
@@ -453,6 +514,40 @@ components:
           type: string
           format: date-time
           example: '2025-03-01T00:00:00Z'
+
+    UpdateCourierPositionRequest:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+          example: 45.764
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+          example: 4.8357
+
+    CourierPosition:
+      type: object
+      required: [courierId, latitude, longitude, updatedAt]
+      additionalProperties: false
+      properties:
+        courierId:
+          type: integer
+          example: 4
+        latitude:
+          type: number
+          example: 45.764
+        longitude:
+          type: number
+          example: 4.8357
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-12-10T09:30:05Z'
 
   responses:
     BadRequest:

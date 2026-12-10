@@ -1,0 +1,34 @@
+meta {
+  name: Envoyer une position
+  type: http
+  seq: 1
+}
+
+put {
+  url: {{baseUrl}}/couriers/{{courierId}}/position
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "latitude": 45.764,
+    "longitude": 4.8357
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("renvoie la position enregistrée", function () {
+    expect(res.body.courierId).to.equal(Number(bru.getEnvVar("courierId")));
+    expect(res.body.latitude).to.equal(req.getBody().latitude);
+    expect(res.body.longitude).to.equal(req.getBody().longitude);
+  });
+}
+
+script:post-response {
+  bru.setVar("sentPosition", req.getBody());
+}

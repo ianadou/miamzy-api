@@ -107,3 +107,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien à corriger sur cette étape : j'ai validé les 6 tests, le groupe `filet` et un README limité au lancement de l'API et des tests.
+
+## Étape 9: Le téléphone du livreur
+
+**Ce que j'ai demandé à l'IA :** proposer la ressource et la méthode pour la position du livreur, décider s'il faut garder toutes les positions et quelle limite appliquer par livreur, puis prouver par une démo à deux livreurs qu'un livreur trop rapide reçoit des `429` sans ralentir les autres.
+
+**Ce qu'elle a bien fait :** _à compléter_
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien à corriger sur cette étape : j'ai validé le `PUT` sur la position courante, la dernière position seule gardée 2 minutes, et la limite de 30 positions par minute comptée par livreur.
