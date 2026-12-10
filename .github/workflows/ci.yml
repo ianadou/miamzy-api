@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contrat:
+    name: Contrat OpenAPI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Valider openapi.yaml
+        run: docker run --rm -v "$PWD:/spec" redocly/cli:2.89.0 lint openapi.yaml
+
+  verification:
+    name: Vérification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Utiliser l'UID et le GID du runner
+        run: |
+          echo "HOST_UID=$(id -u)" >> "$GITHUB_ENV"
+          echo "HOST_GID=$(id -g)" >> "$GITHUB_ENV"
+
+      - name: Restaurer vendor
+        uses: actions/cache@v6
+        with:
+          path: vendor
+          key: vendor-${{ hashFiles('composer.lock') }}
+          restore-keys: vendor-
+
+      - name: Démarrer le projet
+        run: docker compose up --wait
+
+      - name: composer check
+        run: docker compose exec -T app composer check
+
+      - name: Afficher les logs en cas d'échec
+        if: failure()
+        run: docker compose logs
