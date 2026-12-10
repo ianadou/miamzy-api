@@ -1,0 +1,34 @@
+meta {
+  name: Code expiré (422)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/orders
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "userId": {{userId}},
+    "restaurantId": {{restaurantId}},
+    "items": [
+      { "dishId": 1, "quantity": 2 }
+    ],
+    "promoCode": "NOEL2025"
+  }
+}
+
+assert {
+  res.status: eq 422
+}
+
+tests {
+  test("refuse le code expiré", function () {
+    expect(res.body.errors).to.deep.equal([
+      { field: "promoCode", detail: "Ce code promo n'existe pas ou a expiré." }
+    ]);
+  });
+}
