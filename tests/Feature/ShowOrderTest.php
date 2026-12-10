@@ -24,7 +24,10 @@ final class ShowOrderTest extends TestCase
             'userId' => $order->user_id,
             'restaurantId' => $order->restaurant_id,
             'status' => 'pending',
+            'subtotalCents' => 3150,
+            'discountCents' => 0,
             'totalCents' => 3150,
+            'promoCode' => null,
             'currency' => 'EUR',
             'createdAt' => '2026-12-10T09:30:00Z',
             'items' => [

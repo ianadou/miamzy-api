@@ -88,3 +88,13 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien à corriger sur cette étape : j'ai validé le comptage par adresse IP dans Redis, 120 lectures et 20 écritures par minute.
+
+## Étape 7: Une évolution sans casse
+
+**Ce que j'ai demandé à l'IA :** ajouter les codes promo sans casser les applis déjà installées : une commande avec code a un prix qui en tient compte, une commande sans code fonctionne exactement comme avant, aucun champ renommé ni supprimé, contrat mis à jour.
+
+**Ce qu'elle a bien fait :** _à compléter_
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien à corriger sur cette étape : j'ai validé un code invalide refusé en `422` plutôt qu'ignoré, et les nouveaux champs toujours présents dans la réponse.
+- Façon de travailler : je lui ai demandé de créer directement les requêtes Bruno de preuve une fois le code vérifié, sans attendre mon accord.

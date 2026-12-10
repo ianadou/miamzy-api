@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Dish;
 use App\Models\Restaurant;
 use App\Models\User;
+use App\Rules\RedeemablePromoCode;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,8 +18,17 @@ final class CreateOrderRequest extends FormRequest
 
     private const int MAX_QUANTITY = 50;
 
+    private const int MAX_PROMO_CODE_LENGTH = 50;
+
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('promoCode'))) {
+            $this->merge(['promoCode' => mb_strtoupper($this->input('promoCode'))]);
+        }
+    }
+
     /**
-     * @return array<string, list<string|Exists>>
+     * @return array<string, list<string|Exists|RedeemablePromoCode>>
      */
     public function rules(): array
     {
@@ -28,6 +38,7 @@ final class CreateOrderRequest extends FormRequest
             'items' => ['required', 'array', 'max:'.self::MAX_LINES],
             'items.*.dishId' => ['required', 'integer'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:'.self::MAX_QUANTITY],
+            'promoCode' => ['nullable', 'bail', 'string', 'max:'.self::MAX_PROMO_CODE_LENGTH, new RedeemablePromoCode],
         ];
     }
 
@@ -76,7 +87,14 @@ final class CreateOrderRequest extends FormRequest
             'items.*.quantity.integer' => 'La quantité doit être un entier.',
             'items.*.quantity.min' => 'La quantité doit valoir au moins :min.',
             'items.*.quantity.max' => 'La quantité ne peut pas dépasser :max.',
+            'promoCode.string' => 'Le code promo doit être une chaîne de caractères.',
+            'promoCode.max' => 'Le code promo ne peut pas dépasser :max caractères.',
         ];
+    }
+
+    public function promoCode(): ?string
+    {
+        return $this->filled('promoCode') ? $this->string('promoCode')->toString() : null;
     }
 
     /**

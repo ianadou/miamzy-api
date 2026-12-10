@@ -1,0 +1,34 @@
+meta {
+  name: Même commande avec BIENVENUE10
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/orders
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "userId": {{userId}},
+    "restaurantId": {{restaurantId}},
+    "items": [
+      { "dishId": 1, "quantity": 2 }
+    ],
+    "promoCode": "BIENVENUE10"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  test("retire 10 % du sous-total", function () {
+    expect(res.body.discountCents).to.equal(Math.floor(res.body.subtotalCents / 10));
+    expect(res.body.totalCents).to.equal(res.body.subtotalCents - res.body.discountCents);
+    expect(res.body.promoCode).to.equal("BIENVENUE10");
+  });
+}
