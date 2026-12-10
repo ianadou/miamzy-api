@@ -1,0 +1,25 @@
+meta {
+  name: Profil sans fuite
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/users/{{userId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("ne renvoie que les champs publics", function () {
+    expect(Object.keys(res.body)).to.have.members(["id", "displayName", "memberSince"]);
+  });
+
+  test("ne renvoie ni e-mail, ni téléphone, ni mot de passe", function () {
+    expect(res.body).to.not.have.any.keys("email", "phone", "password");
+  });
+}
