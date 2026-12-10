@@ -1,0 +1,441 @@
+openapi: 3.0.3
+info:
+  title: API Miamzy
+  version: 1.0.0
+  description: |
+    API de commande de repas Miamzy.
+
+    Conventions communes à toutes les routes :
+    - Préfixe de version `/v1`.
+    - Champs JSON et paramètres d'URL en camelCase.
+    - Prix en **centimes d'euro**, entiers, champs suffixés `Cents`, devise `EUR` (`1250` = 12,50 €).
+    - Dates en **ISO 8601 UTC** (`2026-12-10T09:30:00Z`).
+    - Erreurs au format **RFC 9457 Problem Details** (`application/problem+json`), identifiées par `type` :
+      `invalid-json`, `validation-error`, `missing-idempotency-key`, `idempotency-key-reused`,
+      `not-found`, `conflict`, `request-in-progress`, `too-many-requests`, `internal-error`.
+    - Limite de requêtes par adresse IP : 120 lectures et 20 écritures par minute.
+      Au-delà : `429` avec l'en-tête `Retry-After` (secondes).
+    - Pas d'authentification dans cette version.
+servers:
+  - url: http://localhost:8080/v1
+security: []
+
+paths:
+  /orders:
+    get:
+      summary: Lister les commandes
+      description: |
+        Pagination par curseur, de la commande la plus récente à la plus ancienne.
+        `perPage` vaut 20 par défaut ; une valeur au-dessus de 100 est ramenée à 100,
+        la valeur appliquée est renvoyée dans `meta.perPage`.
+      operationId: listOrders
+      parameters:
+        - name: cursor
+          in: query
+          description: Curseur opaque renvoyé par la page précédente (`meta.nextCursor`).
+          schema:
+            type: string
+        - name: perPage
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 20
+      responses:
+        '200':
+          description: Une page de commandes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPage'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      summary: Créer une commande dans un restaurant
+      description: |
+        Le total est calculé par le serveur à partir des prix des plats en base.
+        Chaque plat doit appartenir au restaurant choisi.
+      operationId: createOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+      responses:
+        '201':
+          description: Commande créée.
+          headers:
+            Location:
+              description: URL de la commande créée.
+              schema:
+                type: string
+                example: /v1/orders/5001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /orders/{orderId}:
+    get:
+      summary: Voir une commande
+      operationId: showOrder
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+      responses:
+        '200':
+          description: La commande et ses lignes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /orders/{orderId}/payments:
+    post:
+      summary: Payer une commande
+      description: |
+        Route idempotente (brouillon IETF « The Idempotency-Key HTTP Header Field »).
+        Le client génère une clé (UUID v4) par tentative de paiement et la renvoie à l'identique en cas de nouvel essai.
+        - Même clé et même corps : aucun nouveau paiement, la première réponse est renvoyée à l'identique (code et corps).
+        - Même clé, corps différent : `422` (`idempotency-key-reused`).
+        - Même clé pendant que la première requête est encore traitée : `409` (`request-in-progress`).
+        - Nouvelle clé sur une commande déjà payée : `409` (`conflict`).
+        - Clé absente : `400` (`missing-idempotency-key`).
+        Les clés sont conservées 24 heures.
+      operationId: payOrder
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 100
+            example: 3f1c9a52-8d0e-4b7a-9c61-2a4b1e0f7d33
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayOrderRequest'
+      responses:
+        '201':
+          description: Paiement créé, ou première réponse rejouée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /users/{userId}:
+    get:
+      summary: Voir le profil public d'un utilisateur
+      description: Ne renvoie jamais l'email, le téléphone ni le mot de passe haché.
+      operationId: showUserProfile
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Le profil public.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  parameters:
+    OrderId:
+      name: orderId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+
+  schemas:
+    Problem:
+      type: object
+      description: Erreur au format RFC 9457.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://miamzy.example/problems/validation-error
+        title:
+          type: string
+          example: Requête invalide
+        status:
+          type: integer
+          example: 422
+        detail:
+          type: string
+          example: La commande est invalide, voir errors.
+        instance:
+          type: string
+          example: /v1/orders
+        errors:
+          type: array
+          description: Présent uniquement pour `validation-error`.
+          items:
+            type: object
+            required: [field, detail]
+            properties:
+              field:
+                type: string
+                example: items
+              detail:
+                type: string
+                example: Le panier doit contenir au moins un plat.
+
+    CreateOrderRequest:
+      type: object
+      required: [userId, restaurantId, items]
+      properties:
+        userId:
+          type: integer
+          example: 3
+        restaurantId:
+          type: integer
+          example: 7
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [dishId, quantity]
+            properties:
+              dishId:
+                type: integer
+                example: 41
+              quantity:
+                type: integer
+                minimum: 1
+                maximum: 50
+                example: 2
+
+    PayOrderRequest:
+      type: object
+      required: [method]
+      properties:
+        method:
+          type: string
+          enum: [card, paypal]
+
+    OrderSummary:
+      type: object
+      required: [id, userId, restaurantId, status, totalCents, currency, createdAt]
+      properties:
+        id:
+          type: integer
+          example: 42
+        userId:
+          type: integer
+          example: 3
+        restaurantId:
+          type: integer
+          example: 7
+        status:
+          type: string
+          enum: [pending, paid]
+        totalCents:
+          type: integer
+          example: 2500
+        currency:
+          type: string
+          example: EUR
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-10T09:30:00Z'
+
+    Order:
+      allOf:
+        - $ref: '#/components/schemas/OrderSummary'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                required: [dishId, name, quantity, unitPriceCents, lineTotalCents]
+                properties:
+                  dishId:
+                    type: integer
+                    example: 41
+                  name:
+                    type: string
+                    example: Burger maison
+                  quantity:
+                    type: integer
+                    example: 2
+                  unitPriceCents:
+                    type: integer
+                    example: 1250
+                  lineTotalCents:
+                    type: integer
+                    example: 2500
+
+    OrderPage:
+      type: object
+      required: [data, meta, links]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderSummary'
+        meta:
+          type: object
+          required: [perPage, nextCursor]
+          properties:
+            perPage:
+              type: integer
+              example: 20
+            nextCursor:
+              type: string
+              nullable: true
+              example: eyJpZCI6NDk4MSwiX3BvaW50c1RvTmV4dEl0ZW1zIjp0cnVlfQ
+        links:
+          type: object
+          required: [next]
+          properties:
+            next:
+              type: string
+              nullable: true
+              example: /v1/orders?cursor=eyJpZCI6NDk4MSwiX3BvaW50c1RvTmV4dEl0ZW1zIjp0cnVlfQ&perPage=20
+
+    Payment:
+      type: object
+      required: [id, orderId, amountCents, currency, method, status, createdAt]
+      properties:
+        id:
+          type: integer
+          example: 12
+        orderId:
+          type: integer
+          example: 42
+        amountCents:
+          type: integer
+          example: 2500
+        currency:
+          type: string
+          example: EUR
+        method:
+          type: string
+          enum: [card, paypal]
+        status:
+          type: string
+          enum: [succeeded]
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-10T09:31:00Z'
+
+    UserProfile:
+      type: object
+      required: [id, displayName, memberSince]
+      properties:
+        id:
+          type: integer
+          example: 3
+        displayName:
+          type: string
+          example: Camille D.
+        memberSince:
+          type: string
+          format: date-time
+          example: '2025-03-01T00:00:00Z'
+
+  responses:
+    BadRequest:
+      description: JSON illisible (`invalid-json`) ou clé d'idempotence absente (`missing-idempotency-key`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Ressource introuvable (`not-found`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Commande déjà payée (`conflict`) ou requête identique en cours (`request-in-progress`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnprocessableEntity:
+      description: Requête lisible mais invalide (`validation-error`) ou clé réutilisée avec un autre corps (`idempotency-key-reused`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: Limite de requêtes dépassée (`too-many-requests`).
+      headers:
+        Retry-After:
+          description: Secondes à attendre avant de réessayer.
+          schema:
+            type: integer
+        X-RateLimit-Limit:
+          schema:
+            type: integer
+        X-RateLimit-Remaining:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: Erreur inattendue (`internal-error`), sans détail technique.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
