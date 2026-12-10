@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Middleware\RejectMalformedJson;
 use App\Http\Problems\RenderProblem;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -11,7 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         apiPrefix: 'v1',
     )
-    ->withMiddleware()
+    ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->api(append: [RejectMalformedJson::class]);
+    })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(new RenderProblem);
     })->create();

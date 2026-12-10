@@ -2,6 +2,7 @@
 
 namespace App\Http\Problems;
 
+use App\Exceptions\MalformedJsonException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -15,6 +16,7 @@ final class RenderProblem
     public function __invoke(Throwable $exception, Request $request): JsonResponse
     {
         return match (true) {
+            $exception instanceof MalformedJsonException => $this->typed($request, ProblemType::InvalidJson),
             $exception instanceof ValidationException => $this->typed($request, ProblemType::ValidationError, ['errors' => $this->fieldErrors($exception)]),
             $exception instanceof NotFoundHttpException => $this->typed($request, ProblemType::NotFound),
             $exception instanceof HttpExceptionInterface => $this->generic($request, $exception),

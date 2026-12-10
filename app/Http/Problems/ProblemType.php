@@ -4,6 +4,7 @@ namespace App\Http\Problems;
 
 enum ProblemType: string
 {
+    case InvalidJson = 'invalid-json';
     case ValidationError = 'validation-error';
     case NotFound = 'not-found';
     case InternalError = 'internal-error';
@@ -16,6 +17,7 @@ enum ProblemType: string
     public function status(): int
     {
         return match ($this) {
+            self::InvalidJson => 400,
             self::ValidationError => 422,
             self::NotFound => 404,
             self::InternalError => 500,
@@ -25,6 +27,7 @@ enum ProblemType: string
     public function title(): string
     {
         return match ($this) {
+            self::InvalidJson => 'JSON illisible',
             self::ValidationError => 'Requête invalide',
             self::NotFound => 'Ressource introuvable',
             self::InternalError => 'Erreur interne',
