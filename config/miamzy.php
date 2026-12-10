@@ -8,9 +8,12 @@ return [
 
     'idempotency_ttl_hours' => (int) env('MIAMZY_IDEMPOTENCY_TTL_HOURS', 24),
 
+    'courier_position_ttl_seconds' => (int) env('MIAMZY_COURIER_POSITION_TTL_SECONDS', 120),
+
     'rate_limit' => [
         'reads' => (int) env('MIAMZY_RATE_LIMIT_READS', 120),
         'writes' => (int) env('MIAMZY_RATE_LIMIT_WRITES', 20),
+        'positions' => (int) env('MIAMZY_RATE_LIMIT_POSITIONS', 30),
     ],
 
     'seed' => [
@@ -18,6 +21,7 @@ return [
         'dishes_per_restaurant' => 10,
         'users' => 200,
         'orders' => 5000,
+        'couriers' => 10,
     ],
 
 ];

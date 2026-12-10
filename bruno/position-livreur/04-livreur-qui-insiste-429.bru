@@ -1,0 +1,47 @@
+meta {
+  name: Livreur qui envoie trop vite (429)
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/couriers/{{floodingCourierId}}/position
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "latitude": 45.764,
+    "longitude": 4.8357
+  }
+}
+
+assert {
+  res.status: eq 429
+}
+
+script:pre-request {
+  const send = () => bru.sendRequest({
+    method: "PUT",
+    url: `${bru.getEnvVar("baseUrl")}/couriers/${bru.getEnvVar("floodingCourierId")}/position`,
+    headers: { "Content-Type": "application/json" },
+    data: { latitude: 45.764, longitude: 4.8357 }
+  });
+  const first = await send();
+  const remaining = Number(first.headers["x-ratelimit-remaining"]);
+  for (let i = 0; i < remaining; i++) {
+    await send();
+  }
+}
+
+tests {
+  test("répond au format problème RFC 9457", function () {
+    expect(res.headers["content-type"]).to.equal("application/problem+json");
+    expect(res.body.type).to.equal("https://miamzy.example/problems/too-many-requests");
+  });
+
+  test("dit quand réessayer", function () {
+    expect(Number(res.headers["retry-after"])).to.be.within(1, 60);
+  });
+}
