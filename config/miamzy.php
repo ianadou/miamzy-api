@@ -4,6 +4,8 @@ return [
 
     'currency' => env('MIAMZY_CURRENCY', 'EUR'),
 
+    'problem_base_uri' => env('MIAMZY_PROBLEM_BASE_URI', 'https://miamzy.example/problems/'),
+
     'seed' => [
         'restaurants' => 20,
         'dishes_per_restaurant' => 10,

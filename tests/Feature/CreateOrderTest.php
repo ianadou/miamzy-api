@@ -56,4 +56,101 @@ final class CreateOrderTest extends TestCase
 
         $response->assertJsonPath('totalCents', 1250)->assertJsonPath('items.0.unitPriceCents', 1250);
     }
+
+    public function test_returns_validation_problem_with_field_errors_when_items_are_missing(): void
+    {
+        $user = User::factory()->create();
+        $restaurant = Restaurant::factory()->create();
+
+        $response = $this->postJson('/v1/orders', ['userId' => $user->id, 'restaurantId' => $restaurant->id]);
+
+        $response->assertUnprocessable()
+            ->assertHeader('Content-Type', 'application/problem+json')
+            ->assertExactJson([
+                'type' => 'https://miamzy.example/problems/validation-error',
+                'title' => 'Requête invalide',
+                'status' => 422,
+                'instance' => '/v1/orders',
+                'errors' => [
+                    ['field' => 'items', 'detail' => 'Le panier doit contenir au moins un plat.'],
+                ],
+            ]);
+        $this->assertMatchesContract($response->baseResponse, 'post', '/orders');
+    }
+
+    public function test_returns_validation_problem_when_user_does_not_exist(): void
+    {
+        $dish = Dish::factory()->create();
+
+        $response = $this->postJson('/v1/orders', [
+            'userId' => 999999,
+            'restaurantId' => $dish->restaurant_id,
+            'items' => [['dishId' => $dish->id, 'quantity' => 1]],
+        ]);
+
+        $response->assertUnprocessable()->assertJsonPath('errors', [
+            ['field' => 'userId', 'detail' => "Cet utilisateur n'existe pas."],
+        ]);
+    }
+
+    public function test_returns_validation_problem_when_user_id_is_not_an_integer(): void
+    {
+        $dish = Dish::factory()->create();
+
+        $response = $this->postJson('/v1/orders', [
+            'userId' => 'abc',
+            'restaurantId' => $dish->restaurant_id,
+            'items' => [['dishId' => $dish->id, 'quantity' => 1]],
+        ]);
+
+        $response->assertUnprocessable()->assertJsonPath('errors', [
+            ['field' => 'userId', 'detail' => "L'utilisateur doit être un identifiant entier."],
+        ]);
+    }
+
+    public function test_returns_validation_problem_when_restaurant_does_not_exist(): void
+    {
+        $dish = Dish::factory()->create();
+
+        $response = $this->postJson('/v1/orders', [
+            'userId' => User::factory()->create()->id,
+            'restaurantId' => 999999,
+            'items' => [['dishId' => $dish->id, 'quantity' => 1]],
+        ]);
+
+        $response->assertUnprocessable()->assertJsonPath('errors', [
+            ['field' => 'restaurantId', 'detail' => "Ce restaurant n'existe pas."],
+        ]);
+    }
+
+    public function test_returns_validation_problem_when_dish_belongs_to_another_restaurant(): void
+    {
+        $restaurant = Restaurant::factory()->create();
+        $otherRestaurantDish = Dish::factory()->create();
+
+        $response = $this->postJson('/v1/orders', [
+            'userId' => User::factory()->create()->id,
+            'restaurantId' => $restaurant->id,
+            'items' => [['dishId' => $otherRestaurantDish->id, 'quantity' => 1]],
+        ]);
+
+        $response->assertUnprocessable()->assertJsonPath('errors', [
+            ['field' => 'items.0.dishId', 'detail' => "Ce plat n'est pas à la carte de ce restaurant."],
+        ]);
+    }
+
+    public function test_returns_validation_problem_when_cart_has_too_many_lines(): void
+    {
+        $dish = Dish::factory()->create();
+
+        $response = $this->postJson('/v1/orders', [
+            'userId' => User::factory()->create()->id,
+            'restaurantId' => $dish->restaurant_id,
+            'items' => array_fill(0, 21, ['dishId' => $dish->id, 'quantity' => 1]),
+        ]);
+
+        $response->assertUnprocessable()->assertJsonPath('errors', [
+            ['field' => 'items', 'detail' => 'Le panier ne peut pas contenir plus de 20 lignes.'],
+        ]);
+    }
 }
