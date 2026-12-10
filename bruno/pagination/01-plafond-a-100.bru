@@ -1,0 +1,21 @@
+meta {
+  name: Plafond à 100 (perPage=500)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/orders?perPage=500
+  body: none
+  auth: none
+}
+
+params:query {
+  perPage: 500
+}
+
+assert {
+  res.status: eq 200
+  res.body.meta.perPage: eq 100
+  res.body.data.length: eq 100
+}
