@@ -1,0 +1,31 @@
+meta {
+  name: Écriture non bloquée par les lectures
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/orders
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "userId": {{userId}},
+    "restaurantId": {{restaurantId}},
+    "items": [
+      { "dishId": 1, "quantity": 1 }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  test("les écritures ont leur propre compteur", function () {
+    expect(res.headers["x-ratelimit-limit"]).to.equal("20");
+  });
+}

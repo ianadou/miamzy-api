@@ -1,0 +1,34 @@
+meta {
+  name: Lectures au-delà de la limite (429)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/users/{{userId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 429
+}
+
+script:pre-request {
+  const limit = 120;
+  for (let i = 0; i < limit; i++) {
+    await bru.sendRequest({ method: "GET", url: `${bru.getEnvVar("baseUrl")}/users/${bru.getEnvVar("userId")}` });
+  }
+}
+
+tests {
+  test("répond au format problème RFC 9457", function () {
+    expect(res.headers["content-type"]).to.equal("application/problem+json");
+    expect(res.body.type).to.equal("https://miamzy.example/problems/too-many-requests");
+  });
+
+  test("dit quand réessayer", function () {
+    expect(Number(res.headers["retry-after"])).to.be.within(1, 60);
+    expect(res.headers["x-ratelimit-remaining"]).to.equal("0");
+  });
+}

@@ -79,3 +79,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien à corriger sur cette étape : j'ai validé la liste blanche (Query, Resource, contrat fermé) plutôt qu'un `$hidden` sur le modèle.
+
+## Étape 6: Un compteur à l'entrée
+
+**Ce que j'ai demandé à l'IA :** refuser un client trop rapide avec un `429` qui dit quand réessayer, sans bloquer les autres clients ni toucher la base, et un compteur qui reste juste avec 3 serveurs.
+
+**Ce qu'elle a bien fait :** _à compléter_
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien à corriger sur cette étape : j'ai validé le comptage par adresse IP dans Redis, 120 lectures et 20 écritures par minute.
