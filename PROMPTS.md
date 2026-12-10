@@ -1,0 +1,27 @@
+# Journal des prompts (IA utilisée : Claude)
+
+## Cadre imposé à l'IA
+
+Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées par moi au fil de mes projets. Elles fixent la façon dont elle doit coder et collaborer :
+
+- l'architecture se discute avant d'écrire du code : l'IA propose 2 ou 3 options avec leurs coûts, c'est moi qui tranche ;
+- après chaque modification, l'IA explique ce qu'elle a fait, pourquoi, ce qui aurait pu être mieux, et les concepts en jeu, avec les liens de documentation ;
+- qualité de code : principes Clean Code (une responsabilité par classe, noms qui disent ce que fait le code, pas de code mort), zéro commentaire dans le code, conventions du framework, passe de simplification avant chaque commit ;
+- tests : seulement ceux qui protègent une vraie règle, structure Arrange / Act / Assert, nommés `test_<résultat>_when_<condition>` ;
+- c'est moi qui lance chaque commit, après relecture du diff.
+
+## Étape 0: Choisir et décrire
+
+**Ce que j'ai demandé à l'IA :** proposer une stack PHP et rédiger un premier contrat OpenAPI pour les 5 routes (unités des prix, format des dates, forme des erreurs), puis discuter de l'architecture complète avant d'écrire du code.
+
+**Ce qu'elle a bien fait :** _à compléter_
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Framework : elle proposait Slim, j'ai choisi Laravel. Je n'en avais jamais fait (je viens de Symfony) : ce projet me sert à découvrir le framework et ses notions, avec l'IA pour m'expliquer chaque élément.
+- Base de données : elle partait sur SQLite (suggérée par le TP). Je lui ai demandé de justifier ce choix face à PostgreSQL ; après comparaison, j'ai retenu PostgreSQL dans Docker, avec PHP lui aussi en conteneur.
+- Elle avait commencé à écrire des fichiers avant qu'on ait discuté de toute l'architecture : je l'ai arrêtée pour qu'on tranche d'abord chaque sujet.
+- Nommage du JSON : j'ai imposé le camelCase. Après discussion, le camelCase s'applique au JSON et aux paramètres d'URL, le snake_case reste dans la base (convention de Laravel).
+- Découpage du code : elle proposait des contrôleurs fins et deux classes pour les écritures. J'ai proposé de séparer lecture et écriture (CQRS léger) : `app/Queries/` pour les lectures, `app/Actions/` pour les écritures.
+- Elle avait mis des tirets longs dans les journaux, contraires à mes règles : retirés.
+- Outils : elle prévoyait k6 pour un test de charge. Je lui ai demandé si c'était vraiment utile : l'étape 6 demande ma propre boucle de 200 requêtes, k6 et le rapport de charge ont été retirés.
+- Git : je lui ai imposé de discuter du nom de chaque branche avant de la créer, et une branche `dev` (jamais de commit direct sur `main`).
