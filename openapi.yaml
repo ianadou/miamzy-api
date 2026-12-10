@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: API Miamzy
-  version: 1.2.0
+  version: 1.2.1
   description: |
     API de commande de repas Miamzy.
 
@@ -17,8 +17,20 @@ info:
       Au-delà : `429` avec l'en-tête `Retry-After` (secondes).
       Exception : l'envoi de position d'un livreur est limité par livreur (voir la route).
     - Pas d'authentification dans cette version.
+  license:
+    name: MIT
+    url: https://opensource.org/license/mit
 servers:
-  - url: http://localhost:8080/v1
+  - url: '{scheme}://{host}:{port}/v1'
+    description: Serveur de l'API ; valeurs par défaut pour un lancement local avec Docker Compose.
+    variables:
+      scheme:
+        default: http
+        enum: [http, https]
+      host:
+        default: localhost
+      port:
+        default: '8080'
 security: []
 
 paths:
