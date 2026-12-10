@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['user_id', 'restaurant_id', 'status', 'total_cents', 'currency'])]
+#[Fillable(['user_id', 'restaurant_id', 'status', 'discount_cents', 'promo_code', 'total_cents', 'currency'])]
 final class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */

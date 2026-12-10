@@ -24,7 +24,10 @@ final class OrderResource extends JsonResource
             'userId' => $this->order->user_id,
             'restaurantId' => $this->order->restaurant_id,
             'status' => $this->order->status,
+            'subtotalCents' => $this->order->total_cents + $this->order->discount_cents,
+            'discountCents' => $this->order->discount_cents,
             'totalCents' => $this->order->total_cents,
+            'promoCode' => $this->order->promo_code,
             'currency' => $this->order->currency,
             'createdAt' => $this->order->created_at?->toIso8601ZuluString(),
             'items' => $this->whenLoaded('items', fn () => $this->order->items->map(fn (OrderItem $item) => [

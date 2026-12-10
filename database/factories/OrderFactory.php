@@ -22,6 +22,8 @@ final class OrderFactory extends Factory
             'user_id' => User::factory(),
             'restaurant_id' => Restaurant::factory(),
             'status' => OrderStatus::Pending,
+            'discount_cents' => 0,
+            'promo_code' => null,
             'total_cents' => fake()->numberBetween(500, 5000),
             'currency' => config('miamzy.currency'),
         ];
