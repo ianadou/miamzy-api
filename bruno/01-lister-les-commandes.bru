@@ -1,0 +1,19 @@
+meta {
+  name: Lister les commandes
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/orders?perPage=5
+  body: none
+  auth: none
+}
+
+params:query {
+  perPage: 5
+}
+
+assert {
+  res.status: eq 200
+}

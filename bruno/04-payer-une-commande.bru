@@ -1,0 +1,25 @@
+meta {
+  name: Payer une commande
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/orders/{{orderId}}/payments
+  body: json
+  auth: none
+}
+
+headers {
+  Idempotency-Key: {{idempotencyKey}}
+}
+
+body:json {
+  {
+    "method": "card"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
