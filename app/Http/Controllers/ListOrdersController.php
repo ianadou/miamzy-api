@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ListOrdersRequest;
 use App\Http\Resources\OrderPageResource;
 use App\Queries\ListOrders;
-use Illuminate\Http\Request;
 
 final class ListOrdersController
 {
-    public function __invoke(Request $request, ListOrders $listOrders): OrderPageResource
+    public function __invoke(ListOrdersRequest $request, ListOrders $listOrders): OrderPageResource
     {
-        return new OrderPageResource($listOrders->handle($request->integer('perPage', ListOrders::DEFAULT_PER_PAGE)));
+        return new OrderPageResource($listOrders->handle($request->perPage(), $request->cursor()));
     }
 }
