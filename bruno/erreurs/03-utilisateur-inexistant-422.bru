@@ -1,0 +1,31 @@
+meta {
+  name: Utilisateur inexistant (422)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/orders
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "userId": 999999,
+    "restaurantId": {{restaurantId}},
+    "items": [
+      { "dishId": 1, "quantity": 1 }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 422
+}
+
+tests {
+  test("répond en application/problem+json", function () {
+    expect(res.getHeader("content-type")).to.equal("application/problem+json");
+  });
+}

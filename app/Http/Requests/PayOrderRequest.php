@@ -19,6 +19,17 @@ final class PayOrderRequest extends FormRequest
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'method.required' => 'Le moyen de paiement est obligatoire.',
+            'method.enum' => 'Le moyen de paiement doit être '.implode(' ou ', array_column(PaymentMethod::cases(), 'value')).'.',
+        ];
+    }
+
     public function paymentMethod(): PaymentMethod
     {
         return PaymentMethod::from($this->string('method')->toString());

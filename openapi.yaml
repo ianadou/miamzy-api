@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: API Miamzy
-  version: 1.0.0
+  version: 1.0.1
   description: |
     API de commande de repas Miamzy.
 
@@ -60,6 +60,8 @@ paths:
       description: |
         Le total est calculé par le serveur à partir des prix des plats en base.
         Chaque plat doit appartenir au restaurant choisi.
+        Un utilisateur, un restaurant ou un plat inexistant donne un `422` (`validation-error`)
+        qui nomme le champ fautif dans `errors`.
       operationId: createOrder
       requestBody:
         required: true
@@ -82,8 +84,6 @@ paths:
                 $ref: '#/components/schemas/Order'
         '400':
           $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '429':
@@ -245,6 +245,7 @@ components:
         items:
           type: array
           minItems: 1
+          maxItems: 20
           items:
             type: object
             required: [dishId, quantity]
