@@ -1,6 +1,6 @@
 # Intégration continue
 
-Workflow : `.github/workflows/ci.yml` (GitHub Actions), lancé à chaque pull request et à chaque push sur `dev` et `main`. Un nouveau push sur la même branche annule l'exécution encore en cours.
+Workflow : `.github/workflows/ci.yml` (GitHub Actions), lancé à chaque push, sur toutes les branches. Une branche de travail est donc vérifiée avant l'ouverture de sa pull request, et GitHub reprend ce résultat dans la pull request, puisqu'il est rattaché au commit. Un nouveau push sur la même branche annule l'exécution encore en cours.
 
 ## Jobs
 
@@ -9,7 +9,15 @@ Workflow : `.github/workflows/ci.yml` (GitHub Actions), lancé à chaque pull re
 
 ## Ce qui bloque une fusion
 
-Sur `dev` et `main`, une pull request ne peut être fusionnée que si les deux jobs sont verts et si la branche est à jour avec sa cible. Aucun push direct sur ces deux branches, même pour l'administrateur. Aucune approbation n'est exigée : le projet est fait seul et GitHub interdit d'approuver sa propre pull request. Une faille connue dans une dépendance bloque donc aussi : `composer audit` fait partie de `composer check`.
+Sur `dev` et `main`, une pull request ne peut être fusionnée que si les deux jobs sont verts. Sur `dev`, la branche doit aussi être à jour avec sa cible ; pas sur `main`, qui ne reçoit que `dev` et dont les commits de fusion n'existent pas dans `dev`. Aucun push direct sur ces deux branches, même pour l'administrateur. Aucune approbation n'est exigée : le projet est fait seul et GitHub interdit d'approuver sa propre pull request. Une faille connue dans une dépendance bloque donc aussi : `composer audit` fait partie de `composer check`.
+
+## Promotion vers `main`
+
+À la fin de chaque étape du TP, une pull request `dev` vers `main` est fusionnée une fois la CI verte, puis un tag annoté est posé sur `main` :
+
+- `v0.1.0` pour l'étape 0, puis une version mineure de plus pour chaque étape qui ajoute une fonctionnalité (commit `feat`) ;
+- une version de correctif (`v0.2.1`) si l'étape ne contient que des corrections ;
+- `v1.0.0` à la fin du projet.
 
 ## Ce qui ne bloque pas
 

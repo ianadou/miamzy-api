@@ -25,6 +25,8 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 - Elle avait mis des tirets longs dans les journaux, contraires à mes règles : retirés.
 - Outils : elle prévoyait k6 pour un test de charge. Je lui ai demandé si c'était vraiment utile : l'étape 6 demande ma propre boucle de 200 requêtes, k6 et le rapport de charge ont été retirés.
 - Git : je lui ai imposé de discuter du nom de chaque branche avant de la créer, et une branche `dev` (jamais de commit direct sur `main`).
+- Livraison : j'ai posé la question d'un CD qui fusionne `dev` dans `main`. Elle m'a expliqué le piège de la fusion automatique ; j'ai retenu une promotion à la fin de chaque étape, avec un tag semver par étape et un tag final.
+- Elle ouvrait chaque pull request juste après le push, alors que la CI ne tournait que sur les pull requests : contraire à ma règle « pipeline vert avant la pull request ». La CI tourne maintenant à chaque push.
 
 ## Étape 1: Le modèle de données
 
