@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Order;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class ListOrdersTest extends TestCase
@@ -46,5 +48,50 @@ final class ListOrdersTest extends TestCase
             ->assertJsonPath('meta.nextCursor', null)
             ->assertJsonPath('links.next', null);
         $this->assertMatchesContract($response->baseResponse, 'get', '/orders');
+    }
+
+    public function test_caps_page_size_when_per_page_exceeds_maximum(): void
+    {
+        $response = $this->getJson('/v1/orders?perPage=500');
+
+        $response->assertOk()->assertJsonPath('meta.perPage', 100);
+        $this->assertMatchesContract($response->baseResponse, 'get', '/orders');
+    }
+
+    public function test_reads_only_requested_page_when_listing_orders(): void
+    {
+        Order::factory()->count(5)->create();
+        DB::enableQueryLog();
+
+        $this->getJson('/v1/orders?perPage=2');
+
+        $queries = DB::getQueryLog();
+        $this->assertCount(1, $queries);
+        $this->assertStringEndsWith('limit 3', $queries[0]['query']);
+    }
+
+    #[DataProvider('invalidPageSizes')]
+    public function test_returns_validation_problem_when_per_page_is_invalid(string $perPage, string $detail): void
+    {
+        $response = $this->getJson("/v1/orders?perPage={$perPage}");
+
+        $response->assertUnprocessable()->assertJsonPath('errors', [
+            ['field' => 'perPage', 'detail' => $detail],
+        ]);
+        $this->assertMatchesContract($response->baseResponse, 'get', '/orders');
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function invalidPageSizes(): array
+    {
+        return [
+            'zéro' => ['0', 'Le nombre de commandes par page doit valoir au moins 1.'],
+            'négatif' => ['-5', 'Le nombre de commandes par page doit valoir au moins 1.'],
+            'texte' => ['abc', 'Le nombre de commandes par page doit être un entier.'],
+            'décimal' => ['2.5', 'Le nombre de commandes par page doit être un entier.'],
+            'vide' => ['', 'Le nombre de commandes par page doit être un entier.'],
+        ];
     }
 }

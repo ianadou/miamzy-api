@@ -7,8 +7,6 @@ use Illuminate\Contracts\Pagination\CursorPaginator;
 
 final class ListOrders
 {
-    public const int DEFAULT_PER_PAGE = 20;
-
     /**
      * @return CursorPaginator<int, Order>
      */
