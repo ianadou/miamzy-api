@@ -1,0 +1,59 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Dish;
+use App\Models\Order;
+use App\Models\Restaurant;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+final class CreateOrderTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_creates_order_priced_from_menu_when_payload_is_valid(): void
+    {
+        $user = User::factory()->create();
+        $restaurant = Restaurant::factory()->create();
+        $burger = Dish::factory()->create(['restaurant_id' => $restaurant->id, 'name' => 'Burger maison', 'price_cents' => 1250]);
+        $tiramisu = Dish::factory()->create(['restaurant_id' => $restaurant->id, 'name' => 'Tiramisu', 'price_cents' => 650]);
+
+        $response = $this->postJson('/v1/orders', [
+            'userId' => $user->id,
+            'restaurantId' => $restaurant->id,
+            'items' => [
+                ['dishId' => $burger->id, 'quantity' => 2],
+                ['dishId' => $tiramisu->id, 'quantity' => 1],
+            ],
+        ]);
+
+        $order = Order::query()->sole();
+        $response->assertCreated()
+            ->assertHeader('Location', url("/v1/orders/{$order->id}"))
+            ->assertJsonPath('userId', $user->id)
+            ->assertJsonPath('status', 'pending')
+            ->assertJsonPath('totalCents', 3150)
+            ->assertJsonPath('items', [
+                ['dishId' => $burger->id, 'name' => 'Burger maison', 'quantity' => 2, 'unitPriceCents' => 1250, 'lineTotalCents' => 2500],
+                ['dishId' => $tiramisu->id, 'name' => 'Tiramisu', 'quantity' => 1, 'unitPriceCents' => 650, 'lineTotalCents' => 650],
+            ]);
+        $this->assertMatchesContract($response->baseResponse, 'post', '/orders');
+    }
+
+    public function test_keeps_ordered_price_when_menu_price_changes_later(): void
+    {
+        $dish = Dish::factory()->create(['price_cents' => 1250]);
+        $this->postJson('/v1/orders', [
+            'userId' => User::factory()->create()->id,
+            'restaurantId' => $dish->restaurant_id,
+            'items' => [['dishId' => $dish->id, 'quantity' => 1]],
+        ]);
+        Dish::query()->whereKey($dish->id)->update(['price_cents' => 9900]);
+
+        $response = $this->getJson('/v1/orders/'.Order::query()->sole()->id);
+
+        $response->assertJsonPath('totalCents', 1250)->assertJsonPath('items.0.unitPriceCents', 1250);
+    }
+}
