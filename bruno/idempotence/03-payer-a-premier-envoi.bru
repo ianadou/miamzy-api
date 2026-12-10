@@ -1,0 +1,29 @@
+meta {
+  name: Payer A (1er envoi)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/orders/{{orderA}}/payments
+  body: json
+  auth: none
+}
+
+headers {
+  Idempotency-Key: {{idemKey}}
+}
+
+body:json {
+  {
+    "method": "card"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:post-response {
+  bru.setVar("firstPayment", JSON.stringify(res.body));
+}

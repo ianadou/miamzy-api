@@ -1,0 +1,40 @@
+meta {
+  name: Créer la commande A
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/orders
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "userId": {{userId}},
+    "restaurantId": {{restaurantId}},
+    "items": [
+      { "dishId": 1, "quantity": 2 },
+      { "dishId": 2, "quantity": 1 }
+    ]
+  }
+}
+
+vars:post-response {
+  orderA: res.body.id
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:post-response {
+  const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    return (c === "x" ? r : (r % 4) + 8).toString(16);
+  });
+  bru.setVar("idemKey", uuid());
+  bru.setVar("otherKey", uuid());
+  bru.setVar("thirdKey", uuid());
+}
