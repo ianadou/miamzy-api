@@ -22,6 +22,7 @@ final class UserSeeder extends Seeder
             return [
                 'name' => fake()->name(),
                 'email' => fake()->unique()->safeEmail(),
+                'phone' => fake()->e164PhoneNumber(),
                 'password' => $password,
                 'created_at' => $createdAt,
                 'updated_at' => $createdAt,
