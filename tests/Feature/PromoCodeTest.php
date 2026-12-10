@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\PromoCode;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 final class PromoCodeTest extends TestCase
@@ -69,6 +70,7 @@ final class PromoCodeTest extends TestCase
             ->assertJsonPath('promoCode', null);
     }
 
+    #[Group('filet')]
     public function test_charges_discounted_total_when_discounted_order_is_paid(): void
     {
         $dish = Dish::factory()->create(['price_cents' => 2000]);

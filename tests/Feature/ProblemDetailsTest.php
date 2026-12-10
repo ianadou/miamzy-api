@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Route;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -12,6 +13,7 @@ final class ProblemDetailsTest extends TestCase
 {
     use RefreshDatabase;
 
+    #[Group('filet')]
     public function test_returns_not_found_problem_when_order_does_not_exist(): void
     {
         $response = $this->getJson('/v1/orders/999999');
