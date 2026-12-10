@@ -1,0 +1,23 @@
+meta {
+  name: Lire la position (client)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/couriers/{{courierId}}/position
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("renvoie la dernière position envoyée", function () {
+    const sent = bru.getVar("sentPosition");
+    expect(res.body.latitude).to.equal(sent.latitude);
+    expect(res.body.longitude).to.equal(sent.longitude);
+  });
+}

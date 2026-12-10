@@ -1,0 +1,31 @@
+meta {
+  name: Coordonnées invalides (422)
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/couriers/{{courierId}}/position
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "latitude": 91,
+    "longitude": -181
+  }
+}
+
+assert {
+  res.status: eq 422
+}
+
+tests {
+  test("explique chaque coordonnée refusée", function () {
+    expect(res.body.errors).to.deep.equal([
+      { field: "latitude", detail: "La latitude doit être comprise entre -90 et 90." },
+      { field: "longitude", detail: "La longitude doit être comprise entre -180 et 180." }
+    ]);
+  });
+}
