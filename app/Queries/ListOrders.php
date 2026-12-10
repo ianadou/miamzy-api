@@ -4,14 +4,17 @@ namespace App\Queries;
 
 use App\Models\Order;
 use Illuminate\Contracts\Pagination\CursorPaginator;
+use Illuminate\Pagination\Cursor;
 
 final class ListOrders
 {
+    public const string SORT_KEY = 'id';
+
     /**
      * @return CursorPaginator<int, Order>
      */
-    public function handle(int $perPage): CursorPaginator
+    public function handle(int $perPage, ?Cursor $cursor): CursorPaginator
     {
-        return Order::query()->orderByDesc('id')->cursorPaginate($perPage)->withQueryString();
+        return Order::query()->orderByDesc(self::SORT_KEY)->cursorPaginate($perPage, cursor: $cursor)->withQueryString();
     }
 }

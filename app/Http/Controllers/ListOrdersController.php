@@ -10,6 +10,6 @@ final class ListOrdersController
 {
     public function __invoke(ListOrdersRequest $request, ListOrders $listOrders): OrderPageResource
     {
-        return new OrderPageResource($listOrders->handle($request->perPage()));
+        return new OrderPageResource($listOrders->handle($request->perPage(), $request->cursor()));
     }
 }

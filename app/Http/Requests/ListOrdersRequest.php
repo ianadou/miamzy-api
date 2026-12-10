@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\OrderCursor;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Pagination\Cursor;
 
 final class ListOrdersRequest extends FormRequest
 {
@@ -11,12 +13,13 @@ final class ListOrdersRequest extends FormRequest
     private const int MAX_PER_PAGE = 100;
 
     /**
-     * @return array<string, list<string>>
+     * @return array<string, list<string|OrderCursor>>
      */
     public function rules(): array
     {
         return [
             'perPage' => ['bail', 'integer', 'min:1'],
+            'cursor' => ['nullable', new OrderCursor],
         ];
     }
 
@@ -34,5 +37,10 @@ final class ListOrdersRequest extends FormRequest
     public function perPage(): int
     {
         return min($this->integer('perPage', self::DEFAULT_PER_PAGE), self::MAX_PER_PAGE);
+    }
+
+    public function cursor(): ?Cursor
+    {
+        return Cursor::fromEncoded($this->string('cursor')->toString());
     }
 }

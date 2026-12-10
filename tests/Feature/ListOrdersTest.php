@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Order;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -92,6 +93,28 @@ final class ListOrdersTest extends TestCase
             'texte' => ['abc', 'Le nombre de commandes par page doit être un entier.'],
             'décimal' => ['2.5', 'Le nombre de commandes par page doit être un entier.'],
             'vide' => ['', 'Le nombre de commandes par page doit être un entier.'],
+        ];
+    }
+
+    #[DataProvider('invalidCursors')]
+    public function test_returns_validation_problem_when_cursor_is_invalid(string $cursor): void
+    {
+        $response = $this->getJson("/v1/orders?cursor={$cursor}");
+
+        $response->assertUnprocessable()->assertJsonPath('errors', [
+            ['field' => 'cursor', 'detail' => 'Ce curseur est invalide.'],
+        ]);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function invalidCursors(): array
+    {
+        return [
+            'illisible' => ['nimportequoi'],
+            'identifiant non entier' => [(new Cursor(['id' => 'abc']))->encode()],
+            'sans identifiant' => [(new Cursor(['user_id' => 1]))->encode()],
         ];
     }
 }
