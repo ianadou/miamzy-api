@@ -23,3 +23,4 @@ Sur `dev` et `main`, une pull request ne peut être fusionnée que si les deux j
 
 - Les avertissements de Redocly (licence absente, serveur `localhost`) : seules les erreurs font échouer le job.
 - GitGuardian : application externe, son résultat s'affiche dans la pull request sans être une vérification obligatoire. Il est relu avant chaque fusion.
+- Les 2 alertes de `composer audit` ignorées dans `composer.json` (`config.policy.advisories.ignore-id`) : faux positifs de Packagist, justifiés dans `DECISIONS.md` (étape 9).
