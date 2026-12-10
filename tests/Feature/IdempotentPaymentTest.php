@@ -124,6 +124,22 @@ final class IdempotentPaymentTest extends TestCase
         $this->assertMatchesContract($response->baseResponse, 'post', '/orders/{orderId}/payments');
     }
 
+    public function test_returns_conflict_problem_when_order_is_already_paid(): void
+    {
+        $order = Order::factory()->create(['status' => 'paid']);
+
+        $response = $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);
+
+        $response->assertConflict()->assertExactJson([
+            'type' => 'https://miamzy.example/problems/conflict',
+            'title' => 'Conflit',
+            'status' => 409,
+            'detail' => 'Cette commande est déjà payée.',
+            'instance' => "/v1/orders/{$order->id}/payments",
+        ]);
+        $this->assertMatchesContract($response->baseResponse, 'post', '/orders/{orderId}/payments');
+    }
+
     public function test_accepts_retry_with_same_key_when_first_attempt_failed(): void
     {
         Exceptions::fake();

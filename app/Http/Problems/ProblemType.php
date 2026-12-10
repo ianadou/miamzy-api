@@ -11,6 +11,7 @@ enum ProblemType: string
     case MissingIdempotencyKey = 'missing-idempotency-key';
     case IdempotencyKeyReused = 'idempotency-key-reused';
     case RequestInProgress = 'request-in-progress';
+    case Conflict = 'conflict';
 
     public function uri(): string
     {
@@ -22,7 +23,7 @@ enum ProblemType: string
         return match ($this) {
             self::InvalidJson, self::MissingIdempotencyKey => 400,
             self::NotFound => 404,
-            self::RequestInProgress => 409,
+            self::RequestInProgress, self::Conflict => 409,
             self::ValidationError, self::IdempotencyKeyReused => 422,
             self::InternalError => 500,
         };
@@ -38,6 +39,7 @@ enum ProblemType: string
             self::MissingIdempotencyKey => "Clé d'idempotence manquante",
             self::IdempotencyKeyReused => "Clé d'idempotence déjà utilisée",
             self::RequestInProgress => 'Requête en cours de traitement',
+            self::Conflict => 'Conflit',
         };
     }
 }
