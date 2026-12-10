@@ -6,6 +6,7 @@ use App\Models\IdempotencyKey;
 use App\Models\Order;
 use App\Models\Payment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Exceptions;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -151,5 +152,27 @@ final class IdempotentPaymentTest extends TestCase
         $retry = $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);
 
         $retry->assertCreated();
+    }
+
+    public function test_forgets_key_when_retention_period_is_over(): void
+    {
+        $order = Order::factory()->create(['status' => 'pending']);
+        $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);
+        $this->travel(config()->integer('miamzy.idempotency_ttl_hours'))->hours();
+
+        Artisan::call('model:prune', ['--model' => [IdempotencyKey::class]]);
+
+        $this->assertDatabaseCount('idempotency_keys', 0);
+    }
+
+    public function test_keeps_key_when_retention_period_is_not_over(): void
+    {
+        $order = Order::factory()->create(['status' => 'pending']);
+        $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);
+        $this->travel(config()->integer('miamzy.idempotency_ttl_hours') - 1)->hours();
+
+        Artisan::call('model:prune', ['--model' => [IdempotencyKey::class]]);
+
+        $this->assertDatabaseCount('idempotency_keys', 1);
     }
 }
