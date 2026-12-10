@@ -1,0 +1,62 @@
+name: CI
+
+on: push
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contrat:
+    name: Contrat OpenAPI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Valider openapi.yaml
+        run: docker run --rm -v "$PWD:/spec" redocly/cli:2.89.0 lint openapi.yaml
+
+  verification:
+    name: Vérification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Utiliser l'UID et le GID du runner
+        run: |
+          echo "HOST_UID=$(id -u)" >> "$GITHUB_ENV"
+          echo "HOST_GID=$(id -g)" >> "$GITHUB_ENV"
+
+      - name: Restaurer vendor
+        uses: actions/cache@v6
+        with:
+          path: vendor
+          key: vendor-${{ hashFiles('composer.lock') }}
+          restore-keys: vendor-
+
+      - name: Démarrer le projet
+        id: demarrage
+        run: docker compose up --wait
+
+      - name: Style (Pint)
+        if: ${{ !cancelled() && steps.demarrage.outcome == 'success' }}
+        run: docker compose exec -T app composer lint
+
+      - name: Analyse statique (Larastan)
+        if: ${{ !cancelled() && steps.demarrage.outcome == 'success' }}
+        run: docker compose exec -T app composer analyse
+
+      - name: Audit des dépendances
+        if: ${{ !cancelled() && steps.demarrage.outcome == 'success' }}
+        run: docker compose exec -T app composer audit
+
+      - name: Tests
+        if: ${{ !cancelled() && steps.demarrage.outcome == 'success' }}
+        run: docker compose exec -T app composer test
+
+      - name: Afficher les logs en cas d'échec
+        if: failure()
+        run: docker compose logs
