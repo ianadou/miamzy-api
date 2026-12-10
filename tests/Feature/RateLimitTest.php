@@ -107,4 +107,25 @@ final class RateLimitTest extends TestCase
 
         $response->assertOk();
     }
+
+    public function test_counts_each_client_separately_when_behind_trusted_proxy(): void
+    {
+        config(['trustedproxy.proxies' => '10.0.0.1', 'miamzy.rate_limit.reads' => 1]);
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])->getJson('/v1/orders', ['X-Forwarded-For' => '203.0.113.10']);
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])->getJson('/v1/orders', ['X-Forwarded-For' => '203.0.113.10']);
+
+        $response = $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])->getJson('/v1/orders', ['X-Forwarded-For' => '203.0.113.20']);
+
+        $response->assertOk();
+    }
+
+    public function test_ignores_forwarded_address_when_sender_is_not_trusted_proxy(): void
+    {
+        config(['trustedproxy.proxies' => '10.0.0.1', 'miamzy.rate_limit.reads' => 1]);
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])->getJson('/v1/orders', ['X-Forwarded-For' => '203.0.113.10']);
+
+        $response = $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])->getJson('/v1/orders', ['X-Forwarded-For' => '203.0.113.20']);
+
+        $response->assertTooManyRequests();
+    }
 }
