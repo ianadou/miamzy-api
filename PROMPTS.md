@@ -61,3 +61,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Nom de branche : elle proposait `feat/pagination-plafonnee`, j'ai choisi `feat/pagination`, plus court.
 - Curseur invalide : entre ignorer le curseur et renvoyer la première page, ou répondre `422`, j'ai choisi le `422`, pour que le client sache que son lien est cassé.
+
+## Étape 4: Un paiement qu'on peut rejouer
+
+**Ce que j'ai demandé à l'IA :** que le même paiement envoyé plusieurs fois avec la même clé ne débite qu'une fois et renvoie la même réponse, qu'un paiement sans clé soit refusé avec un message clair, et les preuves demandées par le TP.
+
+**Ce qu'elle a bien fait :** _à compléter_
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Clé différente : le TP dit qu'une clé différente crée un nouveau paiement, ce qui contredit notre règle « une commande ne se paie qu'une fois ». J'ai gardé le `409` sur une commande déjà payée, et la démonstration de la nouvelle clé se fait sur une autre commande.

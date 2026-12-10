@@ -1,6 +1,9 @@
 <?php
 
+use App\Exceptions\OrderAlreadyPaidException;
 use App\Http\Middleware\RejectMalformedJson;
+use App\Http\Problems\ProblemException;
+use App\Http\Problems\ProblemType;
 use App\Http\Problems\RenderProblem;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -17,5 +20,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: [RejectMalformedJson::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->map(OrderAlreadyPaidException::class, fn (OrderAlreadyPaidException $exception) => new ProblemException(ProblemType::Conflict, $exception->getMessage()));
         $exceptions->render(new RenderProblem);
     })->create();

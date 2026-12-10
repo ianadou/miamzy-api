@@ -19,6 +19,7 @@ final class RenderProblem
             $exception instanceof MalformedJsonException => $this->typed($request, ProblemType::InvalidJson),
             $exception instanceof ValidationException => $this->typed($request, ProblemType::ValidationError, ['errors' => $this->fieldErrors($exception)]),
             $exception instanceof NotFoundHttpException => $this->typed($request, ProblemType::NotFound),
+            $exception instanceof ProblemException => $this->typed($request, $exception->type, ['detail' => $exception->getMessage()]),
             $exception instanceof HttpExceptionInterface => $this->generic($request, $exception),
             default => $this->typed($request, ProblemType::InternalError),
         };

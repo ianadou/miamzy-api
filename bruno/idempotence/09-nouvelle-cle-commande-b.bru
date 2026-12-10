@@ -1,0 +1,31 @@
+meta {
+  name: Nouvelle clé, commande B (201)
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/orders/{{orderB}}/payments
+  body: json
+  auth: none
+}
+
+headers {
+  Idempotency-Key: {{thirdKey}}
+}
+
+body:json {
+  {
+    "method": "card"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  test("crée un nouveau paiement", function () {
+    expect(res.body.id).to.not.equal(JSON.parse(bru.getVar("firstPayment")).id);
+  });
+}

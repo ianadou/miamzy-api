@@ -1,0 +1,27 @@
+meta {
+  name: Sans clé (400)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/orders/{{orderA}}/payments
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "method": "card"
+  }
+}
+
+assert {
+  res.status: eq 400
+}
+
+tests {
+  test("répond en application/problem+json", function () {
+    expect(res.getHeader("content-type")).to.equal("application/problem+json");
+  });
+}

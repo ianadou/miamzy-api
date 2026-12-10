@@ -1,0 +1,31 @@
+meta {
+  name: Même clé, autre corps (422)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/orders/{{orderA}}/payments
+  body: json
+  auth: none
+}
+
+headers {
+  Idempotency-Key: {{idemKey}}
+}
+
+body:json {
+  {
+    "method": "paypal"
+  }
+}
+
+assert {
+  res.status: eq 422
+}
+
+tests {
+  test("répond en application/problem+json", function () {
+    expect(res.getHeader("content-type")).to.equal("application/problem+json");
+  });
+}
