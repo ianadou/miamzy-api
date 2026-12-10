@@ -7,3 +7,4 @@ composer install --no-interaction --no-progress
 grep -q '^APP_KEY=.' .env || php artisan key:generate --no-interaction
 
 php artisan migrate --force --no-interaction
+DB_DATABASE=testing php artisan migrate --force --no-interaction
