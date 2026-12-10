@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: API Miamzy
-  version: 1.0.1
+  version: 1.0.2
   description: |
     API de commande de repas Miamzy.
 
@@ -270,6 +270,7 @@ components:
     OrderSummary:
       type: object
       required: [id, userId, restaurantId, status, totalCents, currency, createdAt]
+      additionalProperties: false
       properties:
         id:
           type: integer
@@ -295,36 +296,59 @@ components:
           example: '2026-12-10T09:30:00Z'
 
     Order:
-      allOf:
-        - $ref: '#/components/schemas/OrderSummary'
-        - type: object
-          required: [items]
-          properties:
-            items:
-              type: array
-              items:
-                type: object
-                required: [dishId, name, quantity, unitPriceCents, lineTotalCents]
-                properties:
-                  dishId:
-                    type: integer
-                    example: 41
-                  name:
-                    type: string
-                    example: Burger maison
-                  quantity:
-                    type: integer
-                    example: 2
-                  unitPriceCents:
-                    type: integer
-                    example: 1250
-                  lineTotalCents:
-                    type: integer
-                    example: 2500
+      type: object
+      required: [id, userId, restaurantId, status, totalCents, currency, createdAt, items]
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+          example: 42
+        userId:
+          type: integer
+          example: 3
+        restaurantId:
+          type: integer
+          example: 7
+        status:
+          type: string
+          enum: [pending, paid]
+        totalCents:
+          type: integer
+          example: 2500
+        currency:
+          type: string
+          example: EUR
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-10T09:30:00Z'
+        items:
+          type: array
+          items:
+            type: object
+            required: [dishId, name, quantity, unitPriceCents, lineTotalCents]
+            additionalProperties: false
+            properties:
+              dishId:
+                type: integer
+                example: 41
+              name:
+                type: string
+                example: Burger maison
+              quantity:
+                type: integer
+                example: 2
+              unitPriceCents:
+                type: integer
+                example: 1250
+              lineTotalCents:
+                type: integer
+                example: 2500
 
     OrderPage:
       type: object
       required: [data, meta, links]
+      additionalProperties: false
       properties:
         data:
           type: array
@@ -333,6 +357,7 @@ components:
         meta:
           type: object
           required: [perPage, nextCursor]
+          additionalProperties: false
           properties:
             perPage:
               type: integer
@@ -344,6 +369,7 @@ components:
         links:
           type: object
           required: [next]
+          additionalProperties: false
           properties:
             next:
               type: string
@@ -353,6 +379,7 @@ components:
     Payment:
       type: object
       required: [id, orderId, amountCents, currency, method, status, createdAt]
+      additionalProperties: false
       properties:
         id:
           type: integer
@@ -380,6 +407,7 @@ components:
     UserProfile:
       type: object
       required: [id, displayName, memberSince]
+      additionalProperties: false
       properties:
         id:
           type: integer
