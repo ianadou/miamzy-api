@@ -39,3 +39,15 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 - Avec le TDD, le périmètre s'est resserré : les relations Eloquent et les factories arriveront avec les tests des routes qui en ont besoin.
 - Routes : toujours en TDD, chaque test vu en échec puis vérifié par sabotage. Le premier test de route a révélé une erreur de l'IA dans la branche qualité : elle avait retiré `withMiddleware()` de `bootstrap/app.php` en le croyant vide, ce qui supprimait tous les middlewares ; remis.
 - Sécurité : le relecteur automatique a signalé l'absence d'authentification (lecture de n'importe quelle commande, commande ou paiement au nom d'un autre). C'est le périmètre du TP ; j'ai demandé que le risque soit écrit dans DECISIONS plutôt que passé sous silence.
+
+## Étape 2: Des erreurs véridiques
+
+**Ce que j'ai demandé à l'IA :** des erreurs qui disent la vérité (404, 400 et 422 au bon endroit, jamais de 500 pour une faute du client), toutes sous une seule forme, selon la meilleure pratique.
+
+**Ce qu'elle a bien fait :** _à compléter_
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Type de branche : elle proposait `feat/`, je lui ai demandé pourquoi pas `fix/`. Elle a distingué les deux : la couche d'erreurs est nouvelle (`feat`), les 500 existants sont des défauts (`fix`). J'ai retenu une seule branche `feat/erreurs-rfc9457`, chaque commit gardant son vrai type.
+- Code d'erreur : je lui ai demandé de justifier le `422` plutôt que le `404` pour un utilisateur, un restaurant ou un plat inexistant dans le corps. Après son explication (RFC 9110 : `404` parle de l'URL), j'ai validé le `422` et le retrait du `404` du contrat.
+- Langue : j'ai choisi des messages d'erreur en français, écrits dans les FormRequest.
+- Preuves : elle avait mal échappé une apostrophe dans le nom d'une requête Bruno, visible sur les captures ; corrigé et captures refaites.
