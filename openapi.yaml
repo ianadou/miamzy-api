@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: API Miamzy
-  version: 1.0.2
+  version: 1.1.0
   description: |
     API de commande de repas Miamzy.
 
@@ -258,6 +258,12 @@ components:
                 minimum: 1
                 maximum: 50
                 example: 2
+        promoCode:
+          type: string
+          nullable: true
+          maxLength: 50
+          description: Code promo facultatif, sans distinction de casse. Inconnu ou expiré, il donne une erreur 422.
+          example: BIENVENUE10
 
     PayOrderRequest:
       type: object
@@ -269,7 +275,7 @@ components:
 
     OrderSummary:
       type: object
-      required: [id, userId, restaurantId, status, totalCents, currency, createdAt]
+      required: [id, userId, restaurantId, status, subtotalCents, discountCents, totalCents, promoCode, currency, createdAt]
       additionalProperties: false
       properties:
         id:
@@ -284,9 +290,23 @@ components:
         status:
           type: string
           enum: [pending, paid]
+        subtotalCents:
+          type: integer
+          description: Somme des lignes, avant remise.
+          example: 2500
+        discountCents:
+          type: integer
+          description: Remise du code promo, 0 sans code.
+          example: 250
         totalCents:
           type: integer
-          example: 2500
+          description: Montant à payer, remise déduite.
+          example: 2250
+        promoCode:
+          type: string
+          nullable: true
+          description: Code promo appliqué, en majuscules, ou null.
+          example: BIENVENUE10
         currency:
           type: string
           example: EUR
@@ -297,7 +317,7 @@ components:
 
     Order:
       type: object
-      required: [id, userId, restaurantId, status, totalCents, currency, createdAt, items]
+      required: [id, userId, restaurantId, status, subtotalCents, discountCents, totalCents, promoCode, currency, createdAt, items]
       additionalProperties: false
       properties:
         id:
@@ -312,9 +332,23 @@ components:
         status:
           type: string
           enum: [pending, paid]
+        subtotalCents:
+          type: integer
+          description: Somme des lignes, avant remise.
+          example: 2500
+        discountCents:
+          type: integer
+          description: Remise du code promo, 0 sans code.
+          example: 250
         totalCents:
           type: integer
-          example: 2500
+          description: Montant à payer, remise déduite.
+          example: 2250
+        promoCode:
+          type: string
+          nullable: true
+          description: Code promo appliqué, en majuscules, ou null.
+          example: BIENVENUE10
         currency:
           type: string
           example: EUR

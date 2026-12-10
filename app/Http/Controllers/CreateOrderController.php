@@ -11,7 +11,7 @@ final class CreateOrderController
 {
     public function __invoke(CreateOrderRequest $request, CreateOrder $createOrder): JsonResponse
     {
-        $order = $createOrder->handle($request->integer('userId'), $request->integer('restaurantId'), $request->orderedItems());
+        $order = $createOrder->handle($request->integer('userId'), $request->integer('restaurantId'), $request->orderedItems(), $request->promoCode());
 
         return (new OrderResource($order))
             ->response()
