@@ -56,4 +56,25 @@ final class CreateOrderTest extends TestCase
 
         $response->assertJsonPath('totalCents', 1250)->assertJsonPath('items.0.unitPriceCents', 1250);
     }
+
+    public function test_returns_validation_problem_with_field_errors_when_items_are_missing(): void
+    {
+        $user = User::factory()->create();
+        $restaurant = Restaurant::factory()->create();
+
+        $response = $this->postJson('/v1/orders', ['userId' => $user->id, 'restaurantId' => $restaurant->id]);
+
+        $response->assertUnprocessable()
+            ->assertHeader('Content-Type', 'application/problem+json')
+            ->assertExactJson([
+                'type' => 'https://miamzy.example/problems/validation-error',
+                'title' => 'Requête invalide',
+                'status' => 422,
+                'instance' => '/v1/orders',
+                'errors' => [
+                    ['field' => 'items', 'detail' => 'Le panier doit contenir au moins un plat.'],
+                ],
+            ]);
+        $this->assertMatchesContract($response->baseResponse, 'post', '/orders');
+    }
 }

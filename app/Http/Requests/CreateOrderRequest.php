@@ -23,6 +23,16 @@ final class CreateOrderRequest extends FormRequest
     }
 
     /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'items.required' => 'Le panier doit contenir au moins un plat.',
+        ];
+    }
+
+    /**
      * @return list<array{dishId: int, quantity: int}>
      */
     public function orderedItems(): array
