@@ -25,3 +25,13 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 - Elle avait mis des tirets longs dans les journaux, contraires à mes règles : retirés.
 - Outils : elle prévoyait k6 pour un test de charge. Je lui ai demandé si c'était vraiment utile : l'étape 6 demande ma propre boucle de 200 requêtes, k6 et le rapport de charge ont été retirés.
 - Git : je lui ai imposé de discuter du nom de chaque branche avant de la créer, et une branche `dev` (jamais de commit direct sur `main`).
+
+## Étape 1: Le modèle de données
+
+**Ce que j'ai demandé à l'IA :** proposer les tables qui servent le contrat (utilisateurs, restaurants, plats, commandes, lignes, paiements), puis un jeu de données d'au moins 20 restaurants et 5000 commandes, chargé au premier démarrage.
+
+**Ce qu'elle a bien fait :** _à compléter_
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Je lui ai rappelé de travailler en TDD : elle allait écrire le seeder sans test. Les tests ont été écrits d'abord, vus en échec, puis le code ; chaque test a ensuite été vérifié en sabotant le code qu'il protège.
+- Avec le TDD, le périmètre s'est resserré : les relations Eloquent et les factories arriveront avec les tests des routes qui en ont besoin.
