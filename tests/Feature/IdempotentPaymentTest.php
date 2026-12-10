@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Exceptions;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -65,6 +66,7 @@ final class IdempotentPaymentTest extends TestCase
         $this->assertDatabaseCount('payments', 1);
     }
 
+    #[Group('filet')]
     public function test_replays_first_response_when_same_request_is_retried(): void
     {
         $order = Order::factory()->create(['status' => 'pending']);

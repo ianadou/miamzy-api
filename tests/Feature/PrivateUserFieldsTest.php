@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
@@ -14,6 +15,7 @@ final class PrivateUserFieldsTest extends TestCase
 {
     use RefreshDatabase;
 
+    #[Group('filet')]
     public function test_hides_private_fields_when_profile_is_shown(): void
     {
         $user = User::factory()->create();

@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 final class RateLimitTest extends TestCase
@@ -85,6 +86,7 @@ final class RateLimitTest extends TestCase
         $response->assertOk();
     }
 
+    #[Group('filet')]
     public function test_refuses_request_without_querying_database_when_limit_is_exceeded(): void
     {
         config(['miamzy.rate_limit.writes' => 1]);

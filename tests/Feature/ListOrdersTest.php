@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 final class ListOrdersTest extends TestCase
@@ -51,6 +52,7 @@ final class ListOrdersTest extends TestCase
         $this->assertMatchesContract($response->baseResponse, 'get', '/orders');
     }
 
+    #[Group('filet')]
     public function test_caps_page_size_when_per_page_exceeds_maximum(): void
     {
         $response = $this->getJson('/v1/orders?perPage=500');
