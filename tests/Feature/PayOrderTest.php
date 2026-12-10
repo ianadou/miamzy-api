@@ -41,4 +41,16 @@ final class PayOrderTest extends TestCase
 
         $response->assertJsonPath('status', 'paid');
     }
+
+    public function test_returns_validation_problem_when_payment_method_is_unknown(): void
+    {
+        $order = Order::factory()->create(['status' => 'pending']);
+
+        $response = $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'cash'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);
+
+        $response->assertUnprocessable()->assertJsonPath('errors', [
+            ['field' => 'method', 'detail' => 'Le moyen de paiement doit être card ou paypal.'],
+        ]);
+        $this->assertMatchesContract($response->baseResponse, 'post', '/orders/{orderId}/payments');
+    }
 }
