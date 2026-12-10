@@ -1,0 +1,24 @@
+meta {
+  name: Première page (perPage=3)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/orders?perPage=3
+  body: none
+  auth: none
+}
+
+params:query {
+  perPage: 3
+}
+
+vars:post-response {
+  nextCursor: res.body.meta.nextCursor
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.length: eq 3
+}

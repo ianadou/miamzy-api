@@ -1,0 +1,22 @@
+meta {
+  name: Page suivante (curseur)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/orders?perPage=3&cursor={{nextCursor}}
+  body: none
+  auth: none
+}
+
+params:query {
+  perPage: 3
+  cursor: {{nextCursor}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.meta.perPage: eq 3
+  res.body.data.length: eq 3
+}

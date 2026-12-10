@@ -51,3 +51,13 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 - Code d'erreur : je lui ai demandé de justifier le `422` plutôt que le `404` pour un utilisateur, un restaurant ou un plat inexistant dans le corps. Après son explication (RFC 9110 : `404` parle de l'URL), j'ai validé le `422` et le retrait du `404` du contrat.
 - Langue : j'ai choisi des messages d'erreur en français, écrits dans les FormRequest.
 - Preuves : elle avait mal échappé une apostrophe dans le nom d'une requête Bruno, visible sur les captures ; corrigé et captures refaites.
+
+## Étape 3: Une pagination plafonnée
+
+**Ce que j'ai demandé à l'IA :** une liste qui ne lit que la page demandée, avec une taille de page plafonnée, et la preuve que c'est bien le cas.
+
+**Ce qu'elle a bien fait :** _à compléter_
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Nom de branche : elle proposait `feat/pagination-plafonnee`, j'ai choisi `feat/pagination`, plus court.
+- Curseur invalide : entre ignorer le curseur et renvoyer la première page, ou répondre `422`, j'ai choisi le `422`, pour que le client sache que son lien est cassé.
