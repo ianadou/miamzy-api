@@ -153,3 +153,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien sur le code de cette étape.
+
+## Étape 3: Un jeton qu'on ne peut pas modifier
+
+**Ce que j'ai demandé à l'IA :** rejouer l'incident 3 du cours contre mon API : un rôle changé à la main, un jeton sans signature et un jeton signé avec une autre clé doivent recevoir `401`.
+
+**Ce qu'elle a bien fait :** elle a ajouté des attaques que le sujet ne citait pas (un autre algorithme avec notre clé, un jeton signé sans date d'expiration, une autre audience) et a prouvé l'utilité des tests par sabotage, en remettant dans le code le bug exact du cas 3 (décoder le jeton sans le vérifier) : 5 tests au rouge.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
