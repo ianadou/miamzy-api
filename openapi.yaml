@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: API Miamzy
-  version: 2.1.0
+  version: 2.2.0
   description: |
     API de commande de repas Miamzy.
 
@@ -70,6 +70,8 @@ paths:
                 $ref: '#/components/schemas/OrderPage'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '429':
@@ -107,6 +109,8 @@ paths:
                 $ref: '#/components/schemas/Order'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '400':
           $ref: '#/components/responses/BadRequest'
         '422':
@@ -134,8 +138,49 @@ paths:
                 $ref: '#/components/schemas/Order'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    patch:
+      summary: Marquer une commande livrée
+      description: |
+        Réservé aux livreurs. Seule une commande payée peut passer à `delivered` ;
+        une commande déjà livrée donne `409`, une commande non payée est invisible pour un livreur (`404`).
+        Tout autre statut, connu ou non, donne `422`.
+      operationId: updateOrderStatus
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrderStatusRequest'
+      responses:
+        '200':
+          description: La commande livrée.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -180,12 +225,50 @@ paths:
                 $ref: '#/components/schemas/Payment'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/orders:
+    get:
+      summary: Lister toutes les commandes (administrateur)
+      description: |
+        Réservé aux administrateurs : les commandes de tous les clients, même pagination que `GET /orders`.
+      operationId: listAllOrders
+      parameters:
+        - name: cursor
+          in: query
+          description: Curseur opaque renvoyé par la page précédente (`meta.nextCursor`).
+          schema:
+            type: string
+        - name: perPage
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 20
+      responses:
+        '200':
+          description: Une page de commandes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '429':
@@ -290,6 +373,8 @@ paths:
                 $ref: '#/components/schemas/UserProfile'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -322,6 +407,8 @@ paths:
                 $ref: '#/components/schemas/CourierPosition'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -346,6 +433,8 @@ paths:
                 $ref: '#/components/schemas/CourierPosition'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -443,6 +532,15 @@ components:
           description: Code promo facultatif, sans distinction de casse. Inconnu ou expiré, il donne une erreur 422.
           example: BIENVENUE10
 
+    UpdateOrderStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [delivered]
+          example: delivered
+
     LogInRequest:
       type: object
       required: [email, password]
@@ -516,7 +614,7 @@ components:
           example: 7
         status:
           type: string
-          enum: [pending, paid]
+          enum: [pending, paid, delivered]
         subtotalCents:
           type: integer
           description: Somme des lignes, avant remise.
@@ -558,7 +656,7 @@ components:
           example: 7
         status:
           type: string
-          enum: [pending, paid]
+          enum: [pending, paid, delivered]
         subtotalCents:
           type: integer
           description: Somme des lignes, avant remise.
@@ -742,6 +840,12 @@ components:
         WWW-Authenticate:
           schema:
             type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Rôle sans accès à cette route, ou action réservée à son propriétaire (`forbidden`).
       content:
         application/problem+json:
           schema:
