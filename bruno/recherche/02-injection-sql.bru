@@ -1,0 +1,25 @@
+meta {
+  name: Injection SQL (aucun résultat)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/restaurants?q=' OR '1'='1
+  body: none
+  auth: none
+}
+
+params:query {
+  q: ' OR '1'='1
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("ne renvoie aucun restaurant", function () {
+    expect(res.body.data).to.have.lengthOf(0);
+  });
+}

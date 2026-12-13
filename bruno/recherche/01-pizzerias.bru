@@ -1,0 +1,26 @@
+meta {
+  name: Pizzerias (?q=piz)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/restaurants?q=piz
+  body: none
+  auth: none
+}
+
+params:query {
+  q: piz
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("ne renvoie que des noms contenant piz", function () {
+    expect(res.body.data.length).to.be.above(0);
+    res.body.data.forEach((restaurant) => expect(restaurant.name.toLowerCase()).to.include("piz"));
+  });
+}

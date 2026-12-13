@@ -6,6 +6,7 @@ use App\Http\Controllers\ListAllOrdersController;
 use App\Http\Controllers\ListOrdersController;
 use App\Http\Controllers\PayOrderController;
 use App\Http\Controllers\RegisterUserController;
+use App\Http\Controllers\SearchRestaurantsController;
 use App\Http\Controllers\ShowCourierPositionController;
 use App\Http\Controllers\ShowOrderController;
 use App\Http\Controllers\ShowUserProfileController;
@@ -21,6 +22,7 @@ Route::get('orders/{orderId}', ShowOrderController::class)->whereNumber('orderId
 Route::patch('orders/{orderId}', UpdateOrderStatusController::class)->whereNumber('orderId');
 Route::post('orders/{orderId}/payments', PayOrderController::class)->whereNumber('orderId')->middleware(EnsureIdempotency::class);
 Route::get('admin/orders', ListAllOrdersController::class);
+Route::get('restaurants', SearchRestaurantsController::class);
 Route::post('tokens', CreateAccessTokenController::class);
 Route::post('users', RegisterUserController::class);
 Route::get('users/{userId}', ShowUserProfileController::class)->whereNumber('userId')->name('users.show');

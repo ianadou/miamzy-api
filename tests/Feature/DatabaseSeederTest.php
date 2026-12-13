@@ -115,4 +115,13 @@ final class DatabaseSeederTest extends TestCase
 
         $this->assertSame(0, User::query()->where('email', 'like', '%@miamzy.example')->count());
     }
+
+    public function test_names_some_restaurants_as_pizzerias_when_catalog_is_seeded(): void
+    {
+        config(['miamzy.seed.orders' => 10]);
+
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertGreaterThanOrEqual(2, Restaurant::query()->whereLike('name', '%piz%')->count());
+    }
 }
