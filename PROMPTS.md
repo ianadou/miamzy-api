@@ -243,3 +243,15 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien sur cette relecture.
+
+## Vérification finale avant le rendu
+
+**Ce que j'ai demandé à l'IA :** nettoyer le dépôt, ne garder que `main` avec un tag final, et vérifier avant que la sécurité et les attentes du sujet sont respectées.
+
+**Ce qu'elle a bien fait :** elle a fait vérifier chaque étape par un agent indépendant, avec la liste des attentes du sujet, et a relu les alertes GitGuardian des pull requests. Elle a refait les preuves fautives et changé la clé de signature, car quatre vrais jetons (expirés) figuraient dans les preuves de l'étape 2.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- La preuve de l'étape 2 « routes du TP 1 sans jeton » montrait des `404` au lieu des `401` : la commande `curl` passait le chemin séparément de l'adresse. L'IA ne l'avait pas vu en générant la preuve ; la vérification finale l'a trouvé et la preuve a été refaite.
+- Le journal de l'étape 6 montrait encore l'e-mail en clair, alors que la relecture de sécurité l'avait remplacé par son empreinte : preuve refaite.
+- Trois renvois aux cas du bloc 2 étaient faux dans `DECISIONS.md` (étapes 5, 7 et 10) : corrigés.
+- Les GitGuardian en échec n'avaient pas été relus avant la fusion, contrairement à la règle de `docs/ci.md` : analysés après coup, voir `DECISIONS.md` (étape 9).
