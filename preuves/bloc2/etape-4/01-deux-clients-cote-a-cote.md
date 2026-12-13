@@ -7,7 +7,7 @@ Les lignes qui filtrent : `app/Models/Order.php` (`ownedBy` et `visibleTo` ajout
 ## Client 1 crée une commande en envoyant le userId du client 2 : elle est quand même à lui
 
 ```console
-$ curl -s -X POST http://localhost:8080/v1/orders -H "Authorization: Bearer $T1" -H "Content-Type: application/json" -d "{\"userId\":$U2,\"restaurantId\":1,\"items\":[{\"dishId\":1,\"quantity\":1}]}" | tee /tmp/claude-1000/s/447804722503/scratchpad/o1.json | jq "{id, userId, status, totalCents}"
+$ curl -s -X POST http://localhost:8080/v1/orders -H "Authorization: Bearer $T1" -H "Content-Type: application/json" -d "{\"userId\":$U2,\"restaurantId\":1,\"items\":[{\"dishId\":1,\"quantity\":1}]}" | tee /tmp/o1.json | jq "{id, userId, status, totalCents}"
 {
   "id": 5001,
   "userId": 201,

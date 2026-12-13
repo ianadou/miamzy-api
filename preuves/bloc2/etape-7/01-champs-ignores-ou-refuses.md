@@ -31,7 +31,7 @@ Bœuf bourguignon|2250
 ## 4. Statut inconnu envoyé par le livreur : 422 (la commande payée et livrée de l'étape 5)
 
 ```console
-$ curl -s -w "\n%{http_code}\n" -X PATCH http://localhost:8080/v1/orders/$(cat /tmp/claude-1000/s/447804722503/scratchpad/o5) -H "Authorization: Bearer $LIVREUR" -H "Content-Type: application/json" -d "{\"status\":\"rembourse\"}"
+$ curl -s -w "\n%{http_code}\n" -X PATCH http://localhost:8080/v1/orders/$(cat /tmp/o5) -H "Authorization: Bearer $LIVREUR" -H "Content-Type: application/json" -d "{\"status\":\"rembourse\"}"
 {"type":"https:\/\/miamzy.example\/problems\/validation-error","title":"Requ\u00eate invalide","status":422,"instance":"\/v1\/orders\/5003","errors":[{"field":"status","detail":"Le seul statut accept\u00e9 est delivered."}]}
 422
 ```

@@ -19,8 +19,10 @@ Sur `dev` et `main`, une pull request ne peut être fusionnée que si les deux j
 - une version de correctif (`v0.2.1`) si l'étape ne contient que des corrections ;
 - `v1.0.0` à la fin du projet.
 
+Bloc 2 (sécuriser l'API) : ses étapes ont été fusionnées dans `dev` une à une, puis promues ensemble dans `main` avec un seul tag, `v2.0.0`. C'est une version majeure, car toutes les routes du TP 1 demandent désormais un jeton (contrat `2.x`). Le projet étant rendu, `dev` et les branches de travail ont ensuite été supprimées : il ne reste que `main` et les tags, et chaque branche se retrouve dans le commit de fusion de sa pull request.
+
 ## Ce qui ne bloque pas
 
 - Les avertissements de Redocly : seules les erreurs font échouer le job.
-- GitGuardian : application externe, son résultat s'affiche dans la pull request sans être une vérification obligatoire. Il est relu avant chaque fusion.
+- GitGuardian : application externe, son résultat s'affiche dans la pull request sans être une vérification obligatoire. Il est relu avant chaque fusion. Au bloc 2, quatre alertes ne l'ont été qu'à la vérification finale : leur analyse est dans `DECISIONS.md` (étape 9).
 - Les 2 alertes de `composer audit` ignorées dans `composer.json` (`config.policy.advisories.ignore-id`) : faux positifs de Packagist, justifiés dans `DECISIONS.md` (étape 9).

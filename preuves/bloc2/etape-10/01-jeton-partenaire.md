@@ -5,7 +5,7 @@ L'administrateur crée un jeton pour la Pizzeria Bella Napoli (restaurant 1). Le
 ## Création par l'administrateur
 
 ```console
-$ curl -s -X POST http://localhost:8080/v1/admin/partner-tokens -H "Authorization: Bearer $ADMIN" -H "Content-Type: application/json" -d "{\"name\":\"Caisse Bella Napoli\",\"restaurantId\":1}" -w "\n%{http_code}\n" | tee /tmp/claude-1000/s/447804722503/partenaire.json | sed -E "s/\"token\":\"mzp_[0-9a-f]+\"/\"token\":\"mzp_(64 caractères, masqués)\"/"
+$ curl -s -X POST http://localhost:8080/v1/admin/partner-tokens -H "Authorization: Bearer $ADMIN" -H "Content-Type: application/json" -d "{\"name\":\"Caisse Bella Napoli\",\"restaurantId\":1}" -w "\n%{http_code}\n" | tee /tmp/partenaire.json | sed -E "s/\"token\":\"mzp_[0-9a-f]+\"/\"token\":\"mzp_(64 caractères, masqués)\"/"
 {"id":2,"name":"Caisse Bella Napoli","restaurantId":1,"scope":"orders:read","token":"mzp_(64 caractères, masqués)","createdAt":"2026-12-13T22:43:15Z"}
 201
 ```

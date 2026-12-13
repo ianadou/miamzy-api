@@ -1,5 +1,7 @@
 # Étape 2 : un jeton expiré
 
+> Signature des jetons masquée après coup (alerte GitGuardian) : ces jetons, expirés, avaient été signés avec la clé de l'époque, changée depuis. L'en-tête et le contenu restent lisibles.
+
 Pour ne pas attendre 15 minutes, la durée de vie est réglable par `MIAMZY_JWT_TTL_SECONDS` (plafonnée à 900 dans le code). On la passe à 5 secondes dans `.env`, on se connecte, on remet 900, on attend 6 secondes et on réutilise le jeton.
 
 ## Durée de vie réglée à 5 secondes
@@ -13,7 +15,7 @@ MIAMZY_JWT_TTL_SECONDS=5
 
 ```console
 $ export TOKEN=$(curl -s -X POST http://localhost:8080/v1/tokens -H "Content-Type: application/json" -d "{\"email\":\"client1@miamzy.example\",\"password\":\"$PW\"}" | tee /dev/stderr | jq -r .accessToken)
-{"accessToken":"eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJtaWFtenktYXV0aCIsImF1ZCI6Im1pYW16eS1hcGkiLCJpYXQiOjE3OTcxOTkyNTMsInN1YiI6IjIwMSIsInJvbGUiOiJjbGllbnQiLCJleHAiOjE3OTcxOTkyNTh9.nYTmfdVKatvcEgJnPvpu1DVlMIPK41NQUFU81QcwEhs","tokenType":"Bearer","expiresIn":5}
+{"accessToken":"eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJtaWFtenktYXV0aCIsImF1ZCI6Im1pYW16eS1hcGkiLCJpYXQiOjE3OTcxOTkyNTMsInN1YiI6IjIwMSIsInJvbGUiOiJjbGllbnQiLCJleHAiOjE3OTcxOTkyNTh9.(signature-masquée)","tokenType":"Bearer","expiresIn":5}
 ```
 
 ## Aussitôt : 200
