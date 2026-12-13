@@ -1,0 +1,25 @@
+meta {
+  name: Client 2 liste ses commandes
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/orders
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenClient2}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("ne contient aucune commande du client 1", function () {
+    expect(res.body.data.map((order) => String(order.userId))).to.not.include(bru.getVar("userClient1"));
+  });
+}

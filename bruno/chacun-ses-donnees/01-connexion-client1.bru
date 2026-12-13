@@ -1,0 +1,30 @@
+meta {
+  name: Connexion client 1
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/tokens
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "client1@miamzy.example",
+    "password": "{{demoPassword}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    const claims = JSON.parse(require("atob")(res.body.accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    bru.setVar("tokenClient1", res.body.accessToken);
+    bru.setVar("userClient1", claims.sub);
+  }
+}
+
+assert {
+  res.status: eq 200
+}
