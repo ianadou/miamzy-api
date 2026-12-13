@@ -173,3 +173,8 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Jeton de rafraîchissement : il faudrait le stocker, le révoquer et le faire tourner ; hors du périmètre, le client se reconnecte.
   - Passer en `/v2` : aucune appli n'est déployée avec la v1, et le TP demande que les routes du TP 1 répondent `401`. Le préfixe reste `/v1`, la version du contrat signale la rupture.
   - Un message différent pour un jeton absent et un jeton refusé ? Gardé, car il n'apprend rien à un attaquant (il sait s'il a envoyé un jeton) et aide le client à savoir s'il doit se reconnecter.
+- Après relecture de sécurité (agent indépendant) :
+  - La limite par livreur de l'étape 9 du TP 1 passe avant l'authentification et ne comptait que `courierId` : 30 requêtes sans jeton bloquaient le vrai livreur. Elle compte maintenant chaque envoyeur : `courierId` plus le `sub` d'un jeton dont la signature est vérifiée (sans lire la base, le refus reste sans requête SQL), sinon l'adresse IP. Test et preuve ajoutés.
+  - Les comptes de démo, admin compris, partagent un mot de passe et étaient recréés à chaque démarrage : ils ne sont plus créés en production (`app()->isProduction()`).
+  - Les paramètres `$password` des actions portent `#[\SensitiveParameter]` : un mot de passe n'apparaît jamais dans la trace d'une exception journalisée.
+  - Limites connues, gardées : le `422` « adresse déjà utilisée » de l'inscription révèle qu'un compte existe (voir étape 1) ; deux inscriptions simultanées avec la même adresse donnent une `500` à l'une d'elles (l'index unique tranche) ; `404`, `405` et `OPTIONS` répondent sans jeton, car le routeur de Laravel tranche avant les middlewares (le contrat est public de toute façon).

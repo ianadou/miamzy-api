@@ -149,7 +149,7 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai demandé à l'IA :** une connexion qui rend un jeton signé de 15 minutes au plus, la même erreur que le compte existe ou non, et toutes les routes du TP 1 fermées sans jeton.
 
-**Ce qu'elle a bien fait :** elle a lu le code de Laravel avant d'écrire le middleware et vu que la garde garde l'utilisateur d'une requête à l'autre dans les tests : un test changeait de jeton et restait connecté avec le premier. Elle a écrit ce test, puis la correction. Elle a aussi plafonné la durée de vie dans le code et égalisé le temps de réponse pour un e-mail inconnu. Sa première capture du jeton expiré était fausse (variable non exportée, ligne absente de mon `.env`) : elle l'a repérée et refaite.
+**Ce qu'elle a bien fait :** elle a lu le code de Laravel avant d'écrire le middleware et vu que la garde garde l'utilisateur d'une requête à l'autre dans les tests : un test changeait de jeton et restait connecté avec le premier. Elle a écrit ce test, puis la correction. Elle a aussi plafonné la durée de vie dans le code et égalisé le temps de réponse pour un e-mail inconnu. Sa première capture du jeton expiré était fausse (variable non exportée, ligne absente de mon `.env`) : elle l'a repérée et refaite. Elle a ensuite fait relire les étapes 1 et 2 par un second agent, sans lui donner ses conclusions : il a trouvé que 30 requêtes sans jeton bloquaient un livreur (la limite par livreur passait avant l'authentification), corrigé avec un test avant la fusion.
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien sur le code de cette étape.
