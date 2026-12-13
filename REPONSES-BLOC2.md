@@ -1,272 +1,120 @@
-# Études de cas, bloc 2, Groupe : ..............
+# REPONSES-BLOC2.md : Bloc 2, Études de cas
 
 ## Cas 1 : Le bulletin de Léa
 
-- Le problème : la route vérifie que Léa est connectée mais pas que le bulletin demandé est le sien. Elle vérifie qui fait la requête (authentification) mais jamais ce qu'elle a le droit de lire (autorisation), l'id dans l'url suffit.
-- Ce que l'attaquant peut faire, concrètement : en appelant `/v1/bulletins/2088` Léa reçoit le bulletin d'un autre élève, avec ses notes et ses appréciations. Les ids se suivent, donc un script qui boucle de 1 à 5000 récupère les bulletins de toute l'école en quelques minutes, et en quelques secondes s'il lance les appels en parallèle (aucune limite d'appels). C'est une fuite de données personnelles de mineurs, à déclarer à la CNIL.
-- La règle du cours : être connecté ne donne pas le droit de tout lire, chaque objet demandé doit être vérifié par rapport à l'utilisateur (autorisation au niveau de l'objet, BOLA, OWASP API1).
-- Notre correction : on cherche le bulletin de Léa, pas un bulletin. On renvoie une 404 quand le bulletin n'est pas le sien : avec une 403 l'api avoue que le bulletin 2088 existe, avec une 404 la réponse est la même que pour un bulletin qui n'existe pas, l'attaquant n'apprend rien. Des ids non devinables (UUID) compliquent la boucle mais ne remplacent pas la vérification.
-
-```js
-app.get('/v1/bulletins/:id', verifierJeton, async (req, res) => {
-  const bulletin = await db.bulletins.findOne({ id: req.params.id, eleveId: req.user.id });
-  if (!bulletin) return res.status(404).json({ title: 'Bulletin introuvable', status: 404 });
-  res.json(bulletin);
-});
-```
+| # | Question | Réponse |
+|---|---|---|
+| 1 | Le problème | La route vérifie que Léa est connectée mais pas que le bulletin demandé est le sien, l'id dans l'url suffit pour lire n'importe quel bulletin |
+| 2 | Ce que l'attaquant peut faire, concrètement | Changer l'id dans l'url et lire les notes et appréciations des autres élèves, puis aspirer toute l'école avec une boucle sur les ids |
+| 3 | La règle du cours | Authentification n'est pas autorisation, chaque objet demandé doit être vérifié par rapport à l'utilisateur connecté (BOLA, OWASP API1) |
+| 4 | Notre correction | app.get('/v1/bulletins/:id', verifierJeton, async (req, res) => {<br>  const bulletin = await db.bulletins.findOne({ id: req.params.id, eleveId: req.user.id });<br>  if (!bulletin) return res.status(404).json({ title: 'Bulletin introuvable', status: 404 });<br>  res.json(bulletin);<br>}); |
+| 5 | Que reçoit Léa si elle appelle /v1/bulletins/2088 ? | Le bulletin d'un autre élève, avec un 200 |
+| 6 | Qu'est-ce que cette route vérifie ? Qu'est-ce qu'elle ne vérifie pas ? | Elle vérifie le jeton, donc que Léa est connectée<br>Elle ne vérifie pas que le bulletin appartient à Léa |
+| 7 | Combien de temps faut-il pour récupérer les bulletins de toute l'école ? | Les ids se suivent et il n'y a pas de limite d'appels, un script qui boucle de 1 à 5000 met quelques minutes, quelques secondes en parallèle |
+| 8 | Quel code renvoyez-vous quand le bulletin n'est pas le sien, et pourquoi celui-là ? | 404, la même réponse que pour un bulletin qui n'existe pas<br>Avec une 403 l'api avoue que le bulletin 2088 existe, avec une 404 l'attaquant n'apprend rien |
 
 ## Cas 2 : Deux réponses, une nuit agitée
 
-- Le problème : deux problèmes. D'abord aucune limite sur la route de connexion : 40 000 essais depuis la même adresse en 3 heures, c'est une attaque par force brute (ou du credential stuffing si l'attaquant teste des couples e-mail / mot de passe fuités ailleurs). Ensuite les messages d'erreur, et même les codes (401 et 404), ne sont pas les mêmes selon que le compte existe ou non : c'est une énumération de comptes.
-- Ce que l'attaquant peut faire, concrètement : en comparant les deux réponses il sait si un e-mail a un compte (404 = pas de compte, 401 = compte existant). Il passe sa liste d'e-mails, garde seulement ceux qui existent, puis teste dessus les mots de passe les plus courants (azerty, 123456...) ou ceux des fuites d'autres sites. Il peut aussi envoyer du phishing ciblé aux vrais clients de la boutique.
-- La règle du cours : authentification robuste (OWASP API2) : limiter les tentatives, et une réponse d'échec identique quelle que soit la raison, pour ne jamais dire si un compte existe. Pareil pour « mot de passe oublié » et l'inscription.
-- Notre correction : trois protections
-  1. Limite d'appels par adresse IP et par compte, par exemple 5 essais par e-mail toutes les 15 minutes, au-delà une 429 avec un `Retry-After`.
-  2. Délai qui augmente après chaque échec sur un compte et e-mail d'alerte au titulaire (pas de blocage définitif, sinon l'attaquant peut bloquer les comptes des autres).
-  3. Captcha après quelques échecs, et double authentification proposée aux clients.
+_Ce cas contient deux problèmes._
 
-  En plus le serveur prend le même temps pour répondre que le compte existe ou non (il calcule le hash même pour un e-mail inconnu), sinon le temps de réponse trahit le compte. Une fois protégée la route renvoie la même réponse pour un mauvais e-mail ou un mauvais mot de passe :
-
-```http
-HTTP/1.1 401 Unauthorized
-Content-Type: application/problem+json
-
-{
-  "type": "https://api.boutique.fr/errors/invalid-credentials",
-  "title": "Identifiants invalides",
-  "status": 401,
-  "detail": "E-mail ou mot de passe incorrect."
-}
-```
-
-  Et quand la limite est atteinte :
-
-```http
-HTTP/1.1 429 Too Many Requests
-Retry-After: 900
-Content-Type: application/problem+json
-
-{
-  "type": "https://api.boutique.fr/errors/too-many-attempts",
-  "title": "Trop de tentatives",
-  "status": 429,
-  "detail": "Réessayez dans 15 minutes."
-}
-```
+| # | Question | Réponse |
+|---|---|---|
+| 1 | Le problème | Aucune limite sur la route de connexion<br>Et des réponses différentes (401 ou 404, deux messages) selon que le compte existe ou non |
+| 2 | Ce que l'attaquant peut faire, concrètement | Tester des milliers de mots de passe sur un compte sans être freiné<br>Trier une liste d'e-mails pour ne garder que les vrais clients de la boutique, puis les attaquer ou leur envoyer du phishing ciblé |
+| 3 | La règle du cours | Authentification robuste (OWASP API2) : limiter les tentatives et toujours renvoyer la même réponse d'échec, pour ne jamais dire si un compte existe |
+| 4 | Notre correction | HTTP/1.1 401 Unauthorized<br>Content-Type: application/problem+json<br>{<br>  "type": "https://api.boutique.fr/errors/invalid-credentials",<br>  "title": "Identifiants invalides",<br>  "status": 401,<br>  "detail": "E-mail ou mot de passe incorrect."<br>}<br><br>Et après 5 échecs sur le compte : 429 Too Many Requests avec Retry-After: 900 |
+| 5 | Que s'est-il passé cette nuit ? Donnez le nom de l'attaque. | Une attaque par force brute : 40 000 essais de mots de passe en 3 heures depuis la même adresse (du credential stuffing si ce sont des couples e-mail / mot de passe fuités ailleurs) |
+| 6 | Le second problème est dans les messages d'erreur : lequel ? | Le code et le message ne sont pas les mêmes quand le compte existe (401 « mot de passe incorrect ») et quand il n'existe pas (404 « aucun compte ») |
+| 7 | Qu'est-ce qu'un attaquant apprend en comparant les deux réponses ? | Si un e-mail a un compte ou non, c'est une énumération de comptes |
+| 8 | Proposez trois protections, et la réponse HTTP exacte que renvoie la route une fois protégée. | Une limite d'essais par compte et par adresse IP, avec une 429 et un Retry-After<br>Un blocage temporaire après 5 échecs et un e-mail d'alerte au titulaire (pas définitif, sinon l'attaquant bloque les comptes des autres)<br>Un captcha après quelques échecs et la double authentification<br>La réponse : la 401 de la ligne 4, identique pour un mauvais e-mail et un mauvais mot de passe, avec le même temps de réponse |
 
 ## Cas 3 : Qui es-tu ? Je te crois sur parole
 
-- Le problème : la fonction coupe le jeton, décode la partie du milieu en base64 et croit ce qu'elle lit. Elle ne vérifie jamais la signature, donc n'importe qui peut écrire le jeton qu'il veut. Le jeton n'a pas non plus de date d'expiration (`exp`) et n'est jamais renouvelé. Et si l'en-tête `Authorization` est absent, `split` plante et l'api renvoie une 500 au lieu d'une 401.
-- Ce que l'attaquant peut faire, concrètement : pour devenir coach
-  1. il se connecte normalement et récupère son jeton (onglet réseau ou stockage du navigateur) ;
-  2. il coupe le jeton aux points et décode la 2e partie en base64 : `{ "sub": 318, "role": "membre" }` ;
-  3. il remplace `"membre"` par `"coach"` et ré-encode en base64 ;
-  4. il recolle `en-tête.partieModifiée.ancienneSignature` ;
-  5. il envoie ce jeton, la fonction lit `role: coach` et le laisse passer.
-
-  En changeant `sub` il peut aussi se faire passer pour n'importe quel membre. Côté expiration : un jeton volé reste valable pour toujours, la seule façon de couper l'accès est de changer la clé et de déconnecter tout le monde.
-- La règle du cours : un jeton ne vaut que par sa signature, on vérifie avant de lire. Ne jamais faire confiance à ce que le client envoie. Un jeton a une durée de vie courte.
-- Notre correction : dans l'ordre
-  1. l'en-tête est présent et au format `Bearer <jeton>`, sinon 401 ;
-  2. la signature est vérifiée avec la clé secrète du serveur et un algorithme imposé (on refuse `alg: none`), sinon 401 ;
-  3. le jeton n'est pas expiré (`exp`), sinon 401 ;
-  4. l'émetteur et le destinataire (`iss`, `aud`) sont les bons ;
-  5. on recharge l'utilisateur en base avec `sub` : il existe toujours, n'est pas désactivé, et on prend le rôle de la base plutôt que celui du jeton.
-
-  Jeton d'accès court (15 minutes) et jeton de rafraîchissement révocable pour ne pas reconnecter l'utilisateur sans arrêt.
-
-```js
-async function utilisateurCourant(req) {
-  const [type, token] = (req.headers.authorization ?? '').split(' ');
-  if (type !== 'Bearer' || !token) throw new NonAuthentifie();
-  const contenu = jwt.verify(token, process.env.JWT_SECRET, {
-    algorithms: ['HS256'], issuer: 'api.salle.fr', audience: 'appli-salle',
-  });
-  const user = await db.users.findById(contenu.sub);
-  if (!user || user.desactive) throw new NonAuthentifie();
-  return { id: user.id, role: user.role };
-}
-```
+| # | Question | Réponse |
+|---|---|---|
+| 1 | Le problème | La fonction décode le jeton mais ne vérifie jamais sa signature, elle croit ce qu'elle lit<br>Et le jeton n'a pas de date d'expiration |
+| 2 | Ce que l'attaquant peut faire, concrètement | Réécrire son jeton pour devenir coach ou admin, ou mettre l'id d'un autre membre dans sub et se faire passer pour lui |
+| 3 | La règle du cours | Un jeton ne vaut que par sa signature, on le vérifie avant de le lire, et il a une durée de vie courte |
+| 4 | Notre correction | async function utilisateurCourant(req) {<br>  const [type, token] = (req.headers.authorization ?? '').split(' ');<br>  if (type !== 'Bearer' \|\| !token) throw new NonAuthentifie();<br>  const contenu = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });<br>  const user = await db.users.findById(contenu.sub);<br>  if (!user) throw new NonAuthentifie();<br>  return { id: user.id, role: user.role };<br>} |
+| 5 | Que fait exactement cette fonction avec le jeton ? Que ne fait-elle pas ? | Elle coupe le jeton aux points et décode la partie du milieu en base64<br>Elle ne vérifie ni la signature, ni l'expiration, et plante en 500 si l'en-tête est absent |
+| 6 | Un membre veut devenir coach. Décrivez précisément ce qu'il fait, étape par étape. | Il se connecte et récupère son jeton dans l'onglet réseau<br>Il décode la 2e partie : { "sub": 318, "role": "membre" }<br>Il remplace "membre" par "coach" et ré-encode en base64<br>Il recolle en-tête.partieModifiée.ancienneSignature<br>Il envoie ce jeton, la fonction lit role coach et le laisse passer |
+| 7 | Quelle information manque dans le jeton ? Quel est le risque si un jeton est volé ? | La date d'expiration (exp)<br>Un jeton volé reste valable pour toujours, la seule façon de couper l'accès est de changer la clé et de déconnecter tout le monde |
+| 8 | Que doit faire la fonction à la place ? Décrivez les vérifications, dans l'ordre. | 1. l'en-tête est présent et au format Bearer, sinon 401<br>2. la signature est bonne avec la clé du serveur et un algorithme imposé (alg none refusé), sinon 401<br>3. le jeton n'est pas expiré, sinon 401<br>4. l'émetteur et le destinataire sont les bons<br>5. l'utilisateur existe toujours en base, et on prend son rôle en base |
 
 ## Cas 4 : Le partenaire nutrition
 
-- Le problème : la clé de NutriApp n'est liée à aucun adhérent, elle ouvre les données de santé des 12 000 adhérents alors que seuls 300 utilisent NutriApp. Personne n'a donné son accord, c'est la salle qui a décidé seule.
-- Ce que l'attaquant peut faire, concrètement : NutriApp, ou quiconque récupère la clé, boucle sur les ids de 1 à 12 000 et aspire le poids, le rythme cardiaque et les blessures de tous les adhérents. Ces données se revendent bien (assurances, mutuelles, employeurs).
-  - Accès : 12 000 adhérents aujourd'hui, il en faudrait 300, et seulement ceux qui ont dit oui.
-  - RGPD : oui c'est un problème. Les données de santé sont une catégorie particulière (article 9), il faut le consentement explicite de chaque adhérent, et seulement les données utiles (minimisation : une appli de nutrition a-t-elle besoin des blessures ?). Ici 11 700 personnes voient leurs données sortir sans raison.
-  - Si la clé fuit : on révoque la clé tout de suite, on lit les journaux pour savoir ce qui a été lu, on prévient la CNIL sous 72 heures et les adhérents concernés. Pour les 300 utilisateurs : comme tout le monde partage une seule clé, la couper coupe NutriApp pour les 300 en même temps jusqu'à ce qu'une nouvelle clé soit installée, et leurs données (comme celles des 12 000) ont pu fuiter.
-- La règle du cours : moindre privilège et délégation avec le consentement de l'utilisateur (OAuth 2.0). Une clé d'api identifie une appli, pas un utilisateur.
-- Notre correction : le parcours OAuth 2.0 (code d'autorisation)
-  1. dans NutriApp, l'adhérent clique sur « Connecter ma salle de sport » ;
-  2. il est envoyé sur la page de connexion de la salle, il se connecte ;
-  3. la salle lui affiche « NutriApp veut lire votre poids et votre rythme cardiaque » (scope `health:read`), il clique sur « Autoriser » ;
-  4. il revient dans NutriApp avec un code à usage unique, que NutriApp échange (avec son propre secret) contre un jeton d'accès court et un jeton de rafraîchissement ;
-  5. NutriApp appelle `GET /v1/me/health-data` avec `Authorization: Bearer <jeton>` et reçoit seulement les données de cet adhérent, et seulement les champs du scope.
-
-  Un appel à `/v1/members/89` avec le jeton de l'adhérent 88 renvoie une 404. L'adhérent peut retirer l'accès depuis son espace. Si NutriApp se fait pirater, on révoque ses jetons, rien n'est lisible au-delà des 300, et chaque adhérent n'a qu'à ré-autoriser.
+| # | Question | Réponse |
+|---|---|---|
+| 1 | Le problème | La clé de NutriApp n'est liée à aucun adhérent, elle ouvre les données de santé de tout le monde, sans l'accord de personne |
+| 2 | Ce que l'attaquant peut faire, concrètement | NutriApp, ou quiconque récupère la clé, boucle sur les ids et aspire le poids, le rythme cardiaque et les blessures des 12 000 adhérents |
+| 3 | La règle du cours | Moindre privilège et délégation avec le consentement de l'utilisateur (OAuth 2.0) : une clé d'api identifie une appli, pas un utilisateur |
+| 4 | Notre correction | Un jeton par adhérent, délivré après son accord, limité à ses données et à la lecture (scope health:read), qu'il peut retirer à tout moment |
+| 5 | À combien d'adhérents NutriApp a-t-elle accès ? À combien devrait-elle avoir accès ? | Aux 12 000 adhérents<br>Seulement aux 300 qui utilisent NutriApp et qui ont dit oui |
+| 6 | Qui a donné son accord pour que ces données sortent ? Est-ce un problème au regard du RGPD ? | Personne, la salle a décidé seule<br>Oui, ce sont des données de santé (article 9), il faut le consentement explicite de chaque adhérent et seulement les données utiles |
+| 7 | NutriApp se fait pirater et sa clé fuit. Que faut-il faire, et quelles sont les conséquences pour les 300 utilisateurs ? | Révoquer la clé tout de suite, lire les journaux pour savoir ce qui a été lu, prévenir la CNIL sous 72 heures et les adhérents<br>Comme tout le monde partage une seule clé, la couper coupe NutriApp pour les 300 en même temps, et leurs données ont pu fuiter |
+| 8 | Décrivez le fonctionnement qu'il aurait fallu : qui clique où, et que reçoit NutriApp ? | L'adhérent clique sur « Connecter ma salle » dans NutriApp<br>Il se connecte sur la page de la salle, qui affiche « NutriApp veut lire votre poids et votre rythme cardiaque », il clique sur Autoriser<br>NutriApp reçoit un code qu'elle échange contre un jeton court, lié à cet adhérent et à ce scope<br>Avec ce jeton elle ne lit que GET /v1/me/health-data de cet adhérent |
 
 ## Cas 5 : Le bouton invisible
 
-- Le problème : la route vérifie que l'utilisateur est connecté mais pas qu'il est administrateur. La seule protection est le bouton caché dans le front.
-- Ce que l'attaquant peut faire, concrètement : oui, un vendeur connecté obtient l'export. L'adresse est dans le code JavaScript du front que son navigateur a téléchargé (le bouton est caché mais l'appel est dans le fichier), il la trouve avec les outils de développement, en devinant (`/v1/admin/...`) ou dans la documentation. Il appelle la route avec son propre jeton et repart avec le fichier de tous les clients.
-- La règle du cours : la sécurité se fait côté serveur, le front n'est qu'un affichage et tout ce qu'il vérifie se contourne. Aujourd'hui la règle est dans le front, elle doit être dans l'api, sur la route.
-  - Différence avec le cas 1 : au cas 1 Léa utilise une fonction qui lui est permise (lire un bulletin) mais sur l'objet d'un autre, c'est une autorisation au niveau de l'objet (BOLA, OWASP API1). Ici le vendeur utilise une fonction réservée à un rôle au-dessus du sien, c'est une autorisation au niveau de la fonction (BFLA, OWASP API5), une élévation de privilèges.
-- Notre correction : un middleware qui vérifie le rôle, lu en base ou dans un jeton vérifié. Le bouton caché reste, mais seulement pour le confort. On journalise chaque export (qui, quand).
-
-```js
-function exigerRole(role) {
-  return (req, res, next) => {
-    if (req.user.role !== role) return res.status(403).json({ title: 'Accès refusé', status: 403 });
-    next();
-  };
-}
-
-app.get('/v1/admin/export-clients', verifierJeton, exigerRole('admin'), async (req, res) => {
-  res.json(await db.clients.findAll());
-});
-```
-
-  Le vendeur reçoit une 403 Forbidden : il est bien connecté (sinon 401) mais n'a pas le droit. Ici pas besoin de cacher l'existence de la route comme au cas 1, la fonction d'export n'est pas un secret.
+| # | Question | Réponse |
+|---|---|---|
+| 1 | Le problème | La route vérifie que l'utilisateur est connecté mais pas qu'il est admin, la seule protection est le bouton caché dans le front |
+| 2 | Ce que l'attaquant peut faire, concrètement | N'importe quel vendeur connecté appelle la route avec son propre jeton et repart avec le fichier de tous les clients |
+| 3 | La règle du cours | La sécurité se fait côté serveur, le front n'est qu'un affichage (contrôle d'accès par fonction, BFLA, OWASP API5) |
+| 4 | Notre correction | app.get('/v1/admin/export-clients', verifierJeton, exigerRole('admin'), async (req, res) => {<br>  res.json(await db.clients.findAll());<br>});<br><br>Le vendeur reçoit une 403 Forbidden : il est connecté mais n'a pas le droit |
+| 5 | Un vendeur connecté peut-il obtenir l'export ? Comment trouve-t-il l'adresse ? | Oui<br>L'adresse est dans le code JavaScript du front que son navigateur a téléchargé, il la trouve avec les outils de développement, ou en devinant /v1/admin/... |
+| 6 | Où se trouve la règle de sécurité aujourd'hui ? Où devrait-elle être ? | Dans le front, qui cache le bouton<br>Dans l'api, sur la route |
+| 7 | Quelle différence avec le cas 1 ? | Au cas 1 Léa utilise une fonction permise sur l'objet d'un autre (autorisation au niveau de l'objet)<br>Ici le vendeur utilise une fonction réservée à un rôle au-dessus du sien (autorisation au niveau de la fonction, élévation de privilèges) |
+| 8 | Écrivez la correction, et la réponse HTTP reçue par le vendeur. | La route de la ligne 4 et une 403 Forbidden en problem+json<br>Ici pas besoin de cacher la route avec une 404 comme au cas 1, la fonction d'export n'est pas un secret |
 
 ## Cas 6 : Le tarif qui n'existe pas
 
-- Le problème : la route enregistre tout le corps de la requête tel quel (`...req.body`). La requête d'hier contient trois choses anormales : le tarif `"agent"` qui n'est pas dans la liste, un `prix` envoyé par le client (à 0), et `valide: true`, un champ interne que le client n'a pas à toucher.
-- Ce que l'attaquant peut faire, concrètement : voyager gratuitement avec un billet déjà validé. La liste déroulante n'a rien empêché parce qu'elle n'existe que dans l'appli : l'attaquant envoie sa requête lui-même (curl, Postman, ou en modifiant celle de l'onglet réseau) et met ce qu'il veut. Il peut aussi écrire n'importe quelle autre colonne de la table (statut, remboursé, date...).
-- La règle du cours : ne jamais faire confiance au client, tout se valide côté serveur. Liste blanche des champs acceptés (mass assignment, OWASP API3).
-  - Le client a le droit d'envoyer : `trajet` et `tarif` (parmi plein, jeune, senior).
-  - Le serveur calcule : `prix` (à partir du trajet et du tarif), `valide` (faux à la création), `userId` (depuis le jeton), l'id et la date. Pour les tarifs jeune et senior le serveur vérifie aussi l'âge ou la carte.
-- Notre correction : on lit seulement les champs attendus, on refuse le reste.
-
-```js
-const TARIFS = { plein: 1, jeune: 0.7, senior: 0.8 };
-
-app.post('/v1/billets', verifierJeton, async (req, res) => {
-  const { trajet, tarif } = req.body;
-  if (!(tarif in TARIFS)) {
-    return res.status(422).json({ title: 'Tarif inconnu', status: 422, detail: `Le tarif "${tarif}" n'existe pas.` });
-  }
-  const leTrajet = await db.trajets.findById(trajet);
-  if (!leTrajet) return res.status(422).json({ title: 'Trajet inconnu', status: 422 });
-  const billet = await db.billets.insert({
-    trajet: leTrajet.id,
-    tarif,
-    prix: Math.round(leTrajet.prixPleinCents * TARIFS[tarif]),
-    valide: false,
-    userId: req.user.id,
-  });
-  res.status(201).json(billet);
-});
-```
-
-  Pour un tarif inconnu :
-
-```http
-HTTP/1.1 422 Unprocessable Content
-Content-Type: application/problem+json
-
-{
-  "type": "https://api.train.fr/errors/unknown-fare",
-  "title": "Tarif inconnu",
-  "status": 422,
-  "detail": "Le tarif \"agent\" n'existe pas. Tarifs possibles : plein, jeune, senior."
-}
-```
+| # | Question | Réponse |
+|---|---|---|
+| 1 | Le problème | La route enregistre tout le corps de la requête tel quel avec ...req.body |
+| 2 | Ce que l'attaquant peut faire, concrètement | Voyager gratuitement avec un billet déjà validé, et écrire n'importe quelle autre colonne de la table |
+| 3 | La règle du cours | Ne jamais faire confiance au client, tout se valide côté serveur, liste blanche des champs acceptés (mass assignment, OWASP API3) |
+| 4 | Notre correction | const TARIFS = { plein: 1, jeune: 0.7, senior: 0.8 };<br>app.post('/v1/billets', verifierJeton, async (req, res) => {<br>  const { trajet, tarif } = req.body;<br>  if (!(tarif in TARIFS)) return res.status(422).json({ title: 'Tarif inconnu', status: 422 });<br>  const leTrajet = await db.trajets.findById(trajet);<br>  if (!leTrajet) return res.status(422).json({ title: 'Trajet inconnu', status: 422 });<br>  const billet = await db.billets.insert({ trajet: leTrajet.id, tarif, prix: Math.round(leTrajet.prixPleinCents * TARIFS[tarif]), valide: false, userId: req.user.id });<br>  res.status(201).json(billet);<br>}); |
+| 5 | Qu'est-ce que la requête reçue hier contient d'anormal ? Il y a trois choses. | Le tarif "agent" qui n'est pas dans la liste<br>Un prix envoyé par le client, à 0<br>"valide": true, un champ interne que le client n'a pas à toucher |
+| 6 | Pourquoi la liste déroulante n'a-t-elle rien empêché ? | Elle n'existe que dans l'appli, l'attaquant écrit sa requête lui-même (curl, onglet réseau) et le serveur ne sait pas d'où elle vient |
+| 7 | Quels champs le client a-t-il le droit d'envoyer ? Lesquels doivent être calculés par le serveur ? | Le client envoie trajet et tarif (plein, jeune ou senior)<br>Le serveur calcule le prix, valide (faux à la création), userId (depuis le jeton), l'id et la date |
+| 8 | Écrivez la correction, et la réponse HTTP pour un tarif inconnu. | La route de la ligne 4<br>HTTP/1.1 422 Unprocessable Content<br>Content-Type: application/problem+json<br>{<br>  "type": "https://api.train.fr/errors/unknown-fare",<br>  "title": "Tarif inconnu",<br>  "status": 422,<br>  "detail": "Le tarif \"agent\" n'existe pas. Tarifs possibles : plein, jeune, senior."<br>} |
 
 ## Cas 7 : La recherche
 
-- Le problème : le texte tapé par l'utilisateur est collé directement dans la requête SQL. C'est une injection SQL, sur une route ouverte à tout internet, sans compte.
-- Ce que l'attaquant peut faire, concrètement :
-  - avec `q = harry` la base reçoit : `SELECT * FROM livres WHERE titre LIKE '%harry%'`, tout va bien ;
-  - avec `q = %' OR '1'='1` la base reçoit : `SELECT * FROM livres WHERE titre LIKE '%%' OR '1'='1%'`. `LIKE '%%'` est vrai pour tous les titres, donc la base renvoie tout le catalogue : l'attaquant vient de prouver qu'il écrit dans la requête ;
-  - la table `adherents` est en danger : l'attaquant ajoute sa propre requête avec un `UNION`, par exemple `q = %' UNION SELECT id, nom, email, mot_de_passe FROM adherents --`, et la liste des adhérents s'affiche dans les résultats de recherche. Il lui suffit de tâtonner sur le nombre de colonnes. Selon les droits de l'utilisateur de la base il peut aussi modifier ou supprimer des tables.
-- La règle du cours : ne jamais concaténer une entrée de l'utilisateur dans une requête SQL, on utilise des requêtes paramétrées. Le compte de la base n'a que les droits nécessaires (lecture seule sur `livres` pour cette route).
-- Notre correction : la valeur part à part de la requête, la base la traite comme du texte et jamais comme du SQL. On en profite pour ne renvoyer que les colonnes utiles et limiter le nombre de résultats (bloc 1).
-
-```js
-app.get('/v1/livres', async (req, res) => {
-  const q = String(req.query.q ?? '').slice(0, 100);
-  const sql = 'SELECT id, titre, auteur FROM livres WHERE titre ILIKE $1 LIMIT 20';
-  res.json(await db.query(sql, [`%${q}%`]));
-});
-```
-
-  Avec un ORM l'équipe serait protégée pour les requêtes normales (`where('titre', 'like', ...)`), parce que l'ORM paramètre tout seul. Mais pas d'office : les fonctions de SQL brut (`query`, `raw`, `whereRaw`, `DB::raw` dans Laravel) restent vulnérables si on y concatène une entrée, tout comme un nom de colonne ou un sens de tri qui viennent de l'url.
+| # | Question | Réponse |
+|---|---|---|
+| 1 | Le problème | Le texte tapé par l'utilisateur est collé dans la requête SQL, c'est une injection SQL, sur une route ouverte sans compte |
+| 2 | Ce que l'attaquant peut faire, concrètement | Lire tout le catalogue, puis les autres tables de la base (adhérents, mots de passe), et selon les droits du compte de la base modifier ou supprimer des tables |
+| 3 | La règle du cours | Ne jamais concaténer une entrée de l'utilisateur dans une requête SQL, on utilise des requêtes paramétrées |
+| 4 | Notre correction | app.get('/v1/livres', async (req, res) => {<br>  const q = String(req.query.q ?? '').slice(0, 100);<br>  const sql = 'SELECT id, titre, auteur FROM livres WHERE titre ILIKE $1 LIMIT 20';<br>  res.json(await db.query(sql, ['%' + q + '%']));<br>}); |
+| 5 | Écrivez la requête SQL réellement envoyée quand q vaut harry. | SELECT * FROM livres WHERE titre LIKE '%harry%' |
+| 6 | Écrivez-la quand q vaut %' OR '1'='1. Que renvoie la base ? | SELECT * FROM livres WHERE titre LIKE '%%' OR '1'='1%'<br>LIKE '%%' est vrai pour tous les titres, la base renvoie tout le catalogue |
+| 7 | La table adherents est-elle en danger ? Pourquoi ? | Oui, l'attaquant ajoute sa propre requête avec un UNION :<br>%' UNION SELECT id, nom, email, mot_de_passe FROM adherents --<br>et les adhérents s'affichent dans les résultats de recherche |
+| 8 | Écrivez la correction. Si l'équipe utilisait un ORM, serait-elle protégée d'office ? | La route de la ligne 4<br>Pas d'office : l'ORM paramètre ses requêtes normales, mais le SQL brut (query, raw, whereRaw) reste vulnérable si on y colle une entrée, comme un nom de colonne ou un tri qui vient de l'url |
 
 ## Cas 8 : « C'est bon, je l'ai retirée »
 
-- Le problème : Git garde tout l'historique. Retirer la clé dans le commit suivant ne l'efface pas, elle est toujours dans le commit `7be0d13`. Second problème, indépendant de Git : le mot de passe de la base est `admin123`, un mot de passe faible qu'on trouve dans toutes les listes, et les deux secrets sont écrits en dur dans le code.
-- Ce que l'attaquant peut faire, concrètement : oui la clé est encore accessible, avec `git show 7be0d13:config.js` comme dans l'énoncé, ou directement sur la page du commit sur GitHub. Des robots fouillent les dépôts publics en permanence et repèrent ce genre de clé (`SG.` = SendGrid) en quelques minutes, et les clones et forks en ont déjà une copie. Avec la clé il envoie du spam ou du phishing au nom de la startup, qui paie la facture et voit son domaine finir en liste noire. Avec `admin123` il tente sa chance sur la base si elle est joignable.
-- La règle du cours : aucun secret dans le code ni dans Git. Un secret poussé une fois est un secret compromis.
-- Notre correction :
-  1. D'abord, avant de toucher au dépôt : révoquer la clé chez SendGrid et en créer une nouvelle, changer le mot de passe de la base, puis lire les journaux d'utilisation de la clé pour voir si elle a servi. Nettoyer l'historique (`git filter-repo` puis push forcé) vient après et ne suffit jamais seul, les copies existent déjà.
-  2. Ranger les valeurs : un fichier `.env` ignoré par Git (dans le `.gitignore`), un `.env.example` versionné avec les noms des variables sans les valeurs, et `config.js` qui lit `process.env.MAIL_API_KEY` et `process.env.DB_PASSWORD`. En production les secrets sont dans les variables de l'hébergeur ou un coffre (GitHub Secrets, Vault). Le mot de passe de la base est long, aléatoire, et différent par environnement.
-  3. Un scanner de secrets (gitleaks, protection des push de GitHub) en pre-commit et dans la CI bloque la prochaine erreur avant qu'elle parte.
+_Ce cas contient deux problèmes._
+
+| # | Question | Réponse |
+|---|---|---|
+| 1 | Le problème | La clé est toujours dans l'historique Git, le commit suivant ne l'efface pas<br>Et le mot de passe de la base est admin123, faible, et écrit en dur dans le code |
+| 2 | Ce que l'attaquant peut faire, concrètement | Envoyer du spam ou du phishing au nom de la startup avec sa clé d'envoi d'e-mails, qui paie la facture et finit en liste noire<br>Tenter admin123 sur la base si elle est joignable |
+| 3 | La règle du cours | Aucun secret dans le code ni dans Git, un secret poussé une fois est un secret compromis |
+| 4 | Notre correction | Révoquer la clé chez le fournisseur et changer le mot de passe de la base<br>Ranger les secrets dans un .env ignoré par Git, avec un .env.example sans valeurs, et config.js qui lit process.env |
+| 5 | La clé est-elle encore accessible ? Comment ? | Oui, avec git show 7be0d13:config.js ou sur la page du commit sur GitHub<br>Des robots fouillent les dépôts publics et la trouvent en quelques minutes, et les clones ont déjà une copie |
+| 6 | Il y a un second problème dans ce fichier, indépendant de Git. Lequel ? | DB_PASSWORD vaut admin123, un mot de passe faible qu'on trouve dans toutes les listes, écrit en dur dans le code |
+| 7 | Quelle est la première chose à faire, avant même de toucher au dépôt ? | Révoquer la clé et en créer une nouvelle, changer le mot de passe de la base, puis regarder si la clé a servi<br>Nettoyer l'historique vient après et ne suffit jamais seul |
+| 8 | Comment l'équipe aurait-elle dû ranger ces deux valeurs ? | Dans des variables d'environnement : un .env dans le .gitignore, un .env.example avec les noms sans les valeurs, et en production les secrets de l'hébergeur ou un coffre<br>Un mot de passe de base long et aléatoire, et un scanner de secrets dans la CI |
 
 ## Cas 9 : Neuf lignes, combien de failles ?
 
-Lignes numérotées dans l'ordre de l'extrait (1 = `app.post`, 10 = `});`).
+_Liste ouverte : au moins cinq failles de sécurité et deux défauts vus au bloc 1. Lignes numérotées dans l'ordre de l'extrait (1 = app.post, 10 = la fermeture)._
 
-### Les failles
-
-| Ligne | Faille | Règle du cours | Ce que l'attaquant peut faire |
-|---|---|---|---|
-| 2 | `jwt.decode` lit le jeton sans vérifier la signature, et `moi` ne sert ensuite à rien | Un jeton se vérifie avant d'être lu (cas 3) | Écrire le jeton qu'il veut, et même ne pas envoyer de jeton du tout : la route ne bloque personne |
-| 4 à 6 | Les noms et les valeurs des champs sont collés dans le SQL | Requêtes paramétrées, jamais de concaténation (cas 7) | `{ "bio": "x', role='admin" }` donne `SET bio='x', role='admin'`, il écrit ce qu'il veut dans la base |
-| 6 et 9 | `req.body.id` collé dans le `WHERE` | Requêtes paramétrées (cas 7) | `"id": "0 OR 1=1"` avec `{ "password_hash": "..." }` change le mot de passe de tous les comptes en une requête, et le `SELECT` renvoie toute la table |
-| 4 | N'importe quel champ est modifiable | Liste blanche des champs (mass assignment, cas 6) | Envoyer `{ "role": "admin" }` ou `{ "solde": 99999 }` |
-| 6 | L'utilisateur modifié est pris dans le corps, jamais comparé à celui du jeton | Autorisation au niveau de l'objet (BOLA, cas 1) | Changer l'e-mail du compte admin pour le sien, faire « mot de passe oublié », et prendre le compte |
-| 8 | La clé secrète des jetons et le contenu du jeton sont écrits dans les journaux | Aucun secret dans le code ni dans les journaux (cas 8) | Toute personne qui lit les journaux (hébergeur, outil de logs, stagiaire) peut signer de vrais jetons pour n'importe qui, même après correction de la ligne 2 |
-| 9 | `SELECT *` renvoie tout l'utilisateur, hash du mot de passe compris | Exposition excessive des données (bloc 1, cas 5) | Récupérer les hash et les casser hors ligne |
-
-### Les défauts du bloc 1
-
-| Ligne | Défaut | Principe |
+| # | Question | Réponse |
 |---|---|---|
-| 1 | `POST /api/updateUser` : verbe dans l'url, mauvaise méthode, pas de version | Architecture REST (`PATCH /v1/users/me`) et versioning |
-| 4, 9 | Si `fields` est absent, `Object.entries(undefined)` plante en 500. Si l'utilisateur n'existe pas, la route renvoie 200 avec `[]` | Codes de statut : 422 pour un corps invalide, 404 pour un utilisateur absent, jamais de 500 pour une faute du client |
-| 1 | Aucune limite d'appels sur une route qui écrit | Rate limiting |
-
-### La plus grave
-
-L'injection SQL (lignes 4 à 6 et 9). Elle contient toutes les autres : pas besoin de jeton puisqu'il n'est jamais vérifié, pas besoin de deviner un id, une seule requête anonyme suffit pour modifier tous les comptes d'un coup (`id = 0 OR 1=1`) ou lire n'importe quelle table de la base. Le secret dans les journaux est grave aussi mais demande d'abord un accès aux journaux.
-
-### La route réécrite
-
-```js
-const CHAMPS_MODIFIABLES = { firstName: 'first_name', lastName: 'last_name', bio: 'bio' };
-
-app.patch('/v1/users/me', verifierJeton, rateLimit, async (req, res) => {
-  const champs = req.body ?? {};
-  const noms = Object.keys(champs);
-  const refuses = noms.filter((nom) => !(nom in CHAMPS_MODIFIABLES));
-  if (noms.length === 0 || refuses.length > 0) {
-    return res.status(422).json({ title: 'Champs invalides', status: 422, detail: `Non modifiables : ${refuses.join(', ')}` });
-  }
-  const erreurs = valider(champs);
-  if (erreurs) return res.status(422).json({ title: 'Champs invalides', status: 422, errors: erreurs });
-
-  const set = noms.map((nom, i) => `${CHAMPS_MODIFIABLES[nom]} = $${i + 1}`).join(', ');
-  await db.query(`UPDATE users SET ${set} WHERE id = $${noms.length + 1}`, [...Object.values(champs), req.user.id]);
-
-  logger.info('profil modifié', { userId: req.user.id, champs: noms });
-  const user = await db.query('SELECT id, first_name, last_name, bio FROM users WHERE id = $1', [req.user.id]);
-  res.status(200).json(user[0]);
-});
-```
-
-- `verifierJeton` fait le `jwt.verify` du cas 3 (signature, algorithme imposé, expiration, utilisateur rechargé en base).
-- L'id vient du jeton (`/users/me`), plus jamais du corps : impossible de viser un autre compte.
-- Les noms de colonnes viennent de notre liste blanche, les valeurs partent en paramètres.
-- Le `SELECT` ne lit que les colonnes publiques, les journaux ne contiennent ni secret ni données personnelles.
-
-### Les consignes à donner à une IA
-
-- « Cette route est exposée sur internet, des utilisateurs vont essayer de l'attaquer » : sans ce contexte l'IA écrit du code qui marche, pas du code qui résiste.
-- Vérifier le jeton avec `jwt.verify` (signature, algorithme imposé, expiration), jamais `jwt.decode`.
-- L'utilisateur courant vient du jeton, jamais du corps ni de l'url, et chaque objet lu ou modifié est vérifié par rapport à lui.
-- Aucune concaténation dans le SQL : requêtes paramétrées ou ORM, noms de colonnes dans une liste blanche.
-- Liste blanche des champs acceptés en entrée et des champs renvoyés en sortie, jamais de `SELECT *` ni de corps enregistré tel quel.
-- Aucun secret dans le code ni dans les journaux.
-- Respecter le contrat : REST, `/v1`, bons verbes, bons codes de statut, erreurs au format RFC 9457.
-- Écrire d'abord les tests d'attaque et les voir échouer (TDD, comme dans notre journal [`PROMPTS.md`](PROMPTS.md)) : jeton modifié → 401, champ `role` → 422, autre utilisateur → 404, injection dans une valeur → aucun effet.
-- Relire le code produit avec l'OWASP API Top 10 : « les tests manuels passent » ne prouve rien sur la sécurité.
+| 1 | Listez chaque faille : la ligne concernée, la règle du cours, et ce qu'un attaquant peut faire. | Ligne 2, jwt.decode lit le jeton sans vérifier la signature, vérifier avant de lire : l'attaquant écrit le jeton qu'il veut, et comme moi ne sert à rien il n'a même pas besoin de jeton<br>Lignes 4 à 6, les champs sont collés dans le SQL, requêtes paramétrées : { "bio": "x', role='admin" } écrit role='admin' en base<br>Lignes 6 et 9, req.body.id collé dans le WHERE, requêtes paramétrées : "id": "0 OR 1=1" modifie tous les comptes d'un coup<br>Ligne 4, n'importe quel champ est modifiable, liste blanche des champs : envoyer role ou solde<br>Ligne 6, l'utilisateur modifié vient du corps et pas du jeton, BOLA : changer l'e-mail de l'admin pour le sien puis faire « mot de passe oublié »<br>Ligne 8, la clé secrète des jetons part dans les journaux, aucun secret dans les logs : qui lit les logs signe de vrais jetons pour n'importe qui<br>Ligne 9, SELECT * renvoie le hash du mot de passe, exposition des données : casser les hash hors ligne<br><br>Défauts du bloc 1 :<br>Ligne 1, POST /api/updateUser : verbe dans l'url, mauvaise méthode, pas de version<br>Si fields est absent ça plante en 500, et un id inexistant renvoie 200 avec [] au lieu d'une 404<br>Pas de limite d'appels sur une route qui écrit |
+| 2 | Laquelle est la plus grave, selon vous ? Justifiez. | L'injection SQL, elle contient toutes les autres : pas besoin de jeton puisqu'il n'est jamais vérifié, une seule requête anonyme modifie tous les comptes ou lit n'importe quelle table |
+| 3 | Réécrivez la route, en pseudo-code ou dans votre langage. | const CHAMPS = { firstName: 'first_name', lastName: 'last_name', bio: 'bio' };<br>app.patch('/v1/users/me', verifierJeton, rateLimit, async (req, res) => {<br>  const noms = Object.keys(req.body ?? {});<br>  if (noms.length === 0 \|\| noms.some((nom) => !(nom in CHAMPS))) return res.status(422).json({ title: 'Champs invalides', status: 422 });<br>  const set = noms.map((nom, i) => CHAMPS[nom] + ' = $' + (i + 1)).join(', ');<br>  await db.query('UPDATE users SET ' + set + ' WHERE id = $' + (noms.length + 1), [...noms.map((nom) => req.body[nom]), req.user.id]);<br>  logger.info('profil modifié', { userId: req.user.id, champs: noms });<br>  const [user] = await db.query('SELECT id, first_name, last_name, bio FROM users WHERE id = $1', [req.user.id]);<br>  res.status(200).json(user);<br>});<br><br>verifierJeton fait le jwt.verify du cas 3, l'id vient du jeton, les noms de colonnes viennent de la liste blanche et les valeurs partent en paramètres |
+| 4 | Quelles consignes auriez-vous données à une IA pour qu'elle ne produise pas ce code ? | Lui dire que la route est exposée sur internet et sera attaquée<br>Vérifier le jeton avec jwt.verify, jamais jwt.decode<br>Prendre l'utilisateur dans le jeton, jamais dans le corps ou l'url<br>Aucune concaténation dans le SQL, requêtes paramétrées et noms de colonnes en liste blanche<br>Liste blanche des champs en entrée et en sortie, jamais de SELECT *<br>Aucun secret dans le code ni dans les logs<br>Respecter REST, /v1, les bons codes et le format RFC 9457<br>Écrire d'abord les tests d'attaque et les voir échouer, comme dans notre PROMPTS.md |
