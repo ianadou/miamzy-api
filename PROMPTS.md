@@ -198,3 +198,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien sur cette étape.
+
+## Étape 8: Une recherche sans injection SQL
+
+**Ce que j'ai demandé à l'IA :** une recherche de restaurants qui trouve les pizzerias avec `piz` et rien avec `' OR '1'='1`, sans concaténer le texte reçu.
+
+**Ce qu'elle a bien fait :** elle a vu que les restaurants générés s'appelaient tous « Chez <prénom> », donc la preuve « piz trouve les pizzerias » était impossible : elle a donné des noms par cuisine aux restaurants du seeder. Elle a aussi échappé `%` et `_`, que le sujet ne citait pas, et montré dans la preuve la requête SQL réellement envoyée, avec le texte à part dans les paramètres.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
