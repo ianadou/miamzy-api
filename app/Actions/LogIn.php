@@ -7,6 +7,7 @@ use App\Auth\UserTokens;
 use App\Exceptions\InvalidCredentialsException;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use SensitiveParameter;
 
 final class LogIn
 {
@@ -14,7 +15,7 @@ final class LogIn
 
     public function __construct(private readonly UserTokens $userTokens) {}
 
-    public function handle(string $email, string $password): IssuedToken
+    public function handle(string $email, #[SensitiveParameter] string $password): IssuedToken
     {
         $user = User::query()->where('email', mb_strtolower($email))->first();
         $passwordMatches = Hash::check($password, $user->password ?? self::UNKNOWN_ACCOUNT_HASH);
