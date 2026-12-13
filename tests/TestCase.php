@@ -2,8 +2,11 @@
 
 namespace Tests;
 
+use App\Auth\PartnerTokens;
 use App\Auth\UserTokens;
 use App\Models\Courier;
+use App\Models\PartnerToken;
+use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Str;
@@ -30,6 +33,14 @@ abstract class TestCase extends BaseTestCase
         $this->signIn($account);
 
         return $courier;
+    }
+
+    protected function signInAsPartner(Restaurant $restaurant): PartnerToken
+    {
+        $issued = app(PartnerTokens::class)->issue('Partenaire de test', $restaurant->id);
+        $this->withToken($issued->token);
+
+        return $issued->partnerToken;
     }
 
     protected function signIn(?User $user = null): User
