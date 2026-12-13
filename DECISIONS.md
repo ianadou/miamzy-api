@@ -178,3 +178,18 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Les comptes de démo, admin compris, partagent un mot de passe et étaient recréés à chaque démarrage : ils ne sont plus créés en production (`app()->isProduction()`).
   - Les paramètres `$password` des actions portent `#[\SensitiveParameter]` : un mot de passe n'apparaît jamais dans la trace d'une exception journalisée.
   - Limites connues, gardées : le `422` « adresse déjà utilisée » de l'inscription révèle qu'un compte existe (voir étape 1) ; deux inscriptions simultanées avec la même adresse donnent une `500` à l'une d'elles (l'index unique tranche) ; `404`, `405` et `OPTIONS` répondent sans jeton, car le routeur de Laravel tranche avant les middlewares (le contrat est public de toute façon).
+
+## Étape 3 : Un jeton qu'on ne peut pas modifier
+
+- Ce qu'on a décidé :
+  - Le code vérifie le jeton, il ne se contente pas de le lire : la seule ligne qui ouvre un jeton est `JWT::decode($token, new Key($this->secret(), self::ALGORITHM))` dans `app/Auth/JsonWebTokens.php`. Elle recalcule la signature HS256 avec notre clé et la compare à celle du jeton, contrôle `exp`, `iat` et `nbf`, puis le code exige en plus `iss`, `aud` et `exp`.
+  - Un jeton sans signature (`alg: none`) est refusé : l'objet `Key` fixe l'algorithme attendu à HS256, et la bibliothèque rejette tout jeton qui en annonce un autre, `none` compris, avant même de calculer la signature.
+  - Huit tests d'attaque (`TamperedTokenTest`) : rôle changé à la main, utilisateur changé à la main, `alg: none`, autre clé, autre algorithme avec notre clé (HS512), jeton signé sans `exp`, jeton signé pour une autre audience, et un témoin signé correctement qui passe. Les deux outils de la preuve, `scripts/forger-jeton.py` et `scripts/decode-jwt.sh`, sont dans le dépôt pour rejouer l'attaque.
+- Pourquoi :
+  - Changer un seul caractère du contenu change la signature attendue : sans la clé, impossible de la recalculer. C'est exactement ce qui manquait dans le cas 3 du cours, qui décodait le jeton en base64 et le croyait.
+  - Accepter l'algorithme annoncé par le jeton lui-même serait laisser l'attaquant choisir comment on le vérifie (`none`, ou confusion entre algorithmes) : l'algorithme est donc fixé côté serveur.
+  - Un jeton signé sans date d'expiration serait valable pour toujours s'il fuyait : on le refuse même si sa signature est bonne.
+  - Les tests ont été vérifiés par sabotage : avec un simple décodage base64 à la place de `JWT::decode`, 5 tests passent au rouge ; en rendant `exp` facultatif, le test du jeton sans expiration passe au rouge.
+- Ce qu'on a écarté, et pourquoi :
+  - Écrire notre propre vérification de signature : `hash_hmac` et une comparaison à temps constant suffisent en théorie, mais une bibliothèque maintenue et auditée gère déjà les cas pièges (en-tête mal formé, `kid`, algorithmes).
+  - Lire l'algorithme dans l'en-tête du jeton pour choisir la clé (`kid`, liste de clés) : une seule clé et un seul algorithme suffisent ici, et c'est la configuration la plus difficile à mal utiliser.
