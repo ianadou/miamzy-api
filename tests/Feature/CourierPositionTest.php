@@ -189,4 +189,18 @@ final class CourierPositionTest extends TestCase
         $response->assertTooManyRequests();
         $this->assertSame([], DB::getQueryLog());
     }
+
+    public function test_keeps_courier_quota_when_requests_without_token_flood_it(): void
+    {
+        config(['miamzy.rate_limit.positions' => 2]);
+        $courier = Courier::factory()->create();
+        $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357])->assertUnauthorized();
+        $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357])->assertUnauthorized();
+        $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357]);
+        $this->signIn();
+
+        $response = $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357]);
+
+        $response->assertOk();
+    }
 }

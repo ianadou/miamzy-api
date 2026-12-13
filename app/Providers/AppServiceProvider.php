@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Auth\JsonWebTokens;
 use App\Auth\UserTokens;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -31,7 +32,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('positions', function (Request $request) {
-            return Limit::perMinute(config()->integer('miamzy.rate_limit.positions'))->by((string) $request->route('courierId'));
+            $subject = app(JsonWebTokens::class)->verify((string) $request->bearerToken())['sub'] ?? null;
+            $sender = is_string($subject) ? "jeton:{$subject}" : "anonyme:{$request->ip()}";
+
+            return Limit::perMinute(config()->integer('miamzy.rate_limit.positions'))->by($request->route('courierId').':'.$sender);
         });
     }
 }
