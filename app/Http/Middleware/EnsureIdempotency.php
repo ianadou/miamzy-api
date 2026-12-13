@@ -5,8 +5,10 @@ namespace App\Http\Middleware;
 use App\Http\Problems\ProblemException;
 use App\Http\Problems\ProblemType;
 use App\Models\IdempotencyKey;
+use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
+use LogicException;
 use Symfony\Component\HttpFoundation\Response;
 
 final class EnsureIdempotency
@@ -21,7 +23,7 @@ final class EnsureIdempotency
     {
         $key = $this->key($request);
         $fingerprint = $this->fingerprint($request);
-        $record = IdempotencyKey::query()->createOrFirst(['key' => $key], ['fingerprint' => $fingerprint]);
+        $record = IdempotencyKey::query()->createOrFirst(['user_id' => $this->ownerId($request), 'key' => $key], ['fingerprint' => $fingerprint]);
 
         if (! $record->wasRecentlyCreated) {
             return $this->replay($record, $fingerprint);
@@ -31,6 +33,13 @@ final class EnsureIdempotency
         $this->remember($record, $response);
 
         return $response;
+    }
+
+    private function ownerId(Request $request): int
+    {
+        $user = $request->user();
+
+        return $user instanceof User ? $user->id : throw new LogicException('Une clé d\'idempotence appartient toujours à un utilisateur connecté.');
     }
 
     private function key(Request $request): string

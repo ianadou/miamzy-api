@@ -16,10 +16,10 @@ final class ListOrdersTest extends TestCase
 
     public function test_returns_newest_orders_first_when_orders_exist(): void
     {
-        $this->signIn();
-        Order::factory()->create();
-        $middle = Order::factory()->create();
-        $newest = Order::factory()->create();
+        $owner = $this->signIn();
+        Order::factory()->recycle($owner)->create();
+        $middle = Order::factory()->recycle($owner)->create();
+        $newest = Order::factory()->recycle($owner)->create();
 
         $response = $this->getJson('/v1/orders?perPage=2');
 
@@ -31,8 +31,8 @@ final class ListOrdersTest extends TestCase
 
     public function test_keeps_page_size_when_following_next_link(): void
     {
-        $this->signIn();
-        $orders = Order::factory()->count(5)->create();
+        $owner = $this->signIn();
+        $orders = Order::factory()->recycle($owner)->count(5)->create();
         $nextLink = $this->getJson('/v1/orders?perPage=2')->json('links.next');
         $this->assertIsString($nextLink);
 
@@ -44,8 +44,8 @@ final class ListOrdersTest extends TestCase
 
     public function test_returns_no_next_link_when_last_page_is_reached(): void
     {
-        $this->signIn();
-        Order::factory()->create();
+        $owner = $this->signIn();
+        Order::factory()->recycle($owner)->create();
 
         $response = $this->getJson('/v1/orders?perPage=2');
 
@@ -67,8 +67,8 @@ final class ListOrdersTest extends TestCase
 
     public function test_reads_only_requested_page_when_listing_orders(): void
     {
-        $this->signIn();
-        Order::factory()->count(5)->create();
+        $owner = $this->signIn();
+        Order::factory()->recycle($owner)->count(5)->create();
         DB::enableQueryLog();
 
         $this->getJson('/v1/orders?perPage=2');

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: API Miamzy
-  version: 2.0.0
+  version: 2.1.0
   description: |
     API de commande de repas Miamzy.
 
@@ -42,8 +42,9 @@ security:
 paths:
   /orders:
     get:
-      summary: Lister les commandes
+      summary: Lister mes commandes
       description: |
+        Seulement les commandes de l'utilisateur du jeton.
         Pagination par curseur, de la commande la plus récente à la plus ancienne.
         `perPage` vaut 20 par défaut ; une valeur au-dessus de 100 est ramenée à 100,
         la valeur appliquée est renvoyée dans `meta.perPage`.
@@ -81,7 +82,8 @@ paths:
       description: |
         Le total est calculé par le serveur à partir des prix des plats en base.
         Chaque plat doit appartenir au restaurant choisi.
-        Un utilisateur, un restaurant ou un plat inexistant donne un `422` (`validation-error`)
+        La commande appartient toujours à l'utilisateur du jeton : un `userId` envoyé dans le corps est ignoré.
+        Un restaurant ou un plat inexistant donne un `422` (`validation-error`)
         qui nomme le champ fautif dans `errors`.
       operationId: createOrder
       requestBody:
@@ -117,6 +119,9 @@ paths:
   /orders/{orderId}:
     get:
       summary: Voir une commande
+      description: |
+        Un client ne voit que ses commandes : celle d'un autre donne le même `404` qu'une commande inexistante.
+        Un administrateur les voit toutes.
       operationId: showOrder
       parameters:
         - $ref: '#/components/parameters/OrderId'
@@ -147,7 +152,8 @@ paths:
         - Même clé pendant que la première requête est encore traitée : `409` (`request-in-progress`).
         - Nouvelle clé sur une commande déjà payée : `409` (`conflict`).
         - Clé absente : `400` (`missing-idempotency-key`).
-        Les clés sont conservées 24 heures.
+        Les clés sont conservées 24 heures et propres à chaque utilisateur : la clé d'un autre ne rejoue jamais sa réponse.
+        Seul le client qui a passé la commande peut la payer ; la commande d'un autre donne `404`.
       operationId: payOrder
       parameters:
         - $ref: '#/components/parameters/OrderId'
@@ -262,8 +268,11 @@ paths:
 
   /users/{userId}:
     get:
-      summary: Voir le profil public d'un utilisateur
-      description: Ne renvoie jamais l'email, le téléphone ni le mot de passe haché.
+      summary: Voir un profil
+      description: |
+        Ne renvoie jamais l'email, le téléphone ni le mot de passe haché.
+        Chacun ne voit que son propre profil : celui d'un autre donne le même `404` qu'un profil inexistant.
+        Un administrateur les voit tous.
       operationId: showUserProfile
       parameters:
         - name: userId
@@ -406,11 +415,8 @@ components:
 
     CreateOrderRequest:
       type: object
-      required: [userId, restaurantId, items]
+      required: [restaurantId, items]
       properties:
-        userId:
-          type: integer
-          example: 3
         restaurantId:
           type: integer
           example: 7
