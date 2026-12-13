@@ -83,7 +83,7 @@ Démo de l'étape 9, deux livreurs simulés : `scripts/demo-livreurs.sh` (sur un
 docker compose exec app composer test
 ```
 
-Seulement les tests d'attaque du bloc 2 (88 tests, une commande) :
+Seulement les tests d'attaque du bloc 2 (90 tests, une commande) :
 
 ```bash
 docker compose exec app composer test:attaques
