@@ -154,7 +154,7 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - `POST /v1/tokens` (`email`, `password`) renvoie `200` et `{ accessToken, tokenType: "Bearer", expiresIn }`. Le jeton est un JWT signé en HS256 par `firebase/php-jwt` (`JsonWebTokens`), avec `iss`, `aud`, `iat`, `exp`, `sub` (identifiant de l'utilisateur) et `role`.
   - Durée de vie : `MIAMZY_JWT_TTL_SECONDS` (900 par défaut), plafonnée à 900 secondes dans le code (`UserTokens::MAX_TTL_SECONDS`) : la configuration peut raccourcir la durée, jamais l'allonger. À l'expiration, le client reçoit `401` et se reconnecte : pas de jeton de rafraîchissement.
   - Mauvais mot de passe et e-mail inconnu donnent la même réponse : `401` `invalid-credentials`, « E-mail ou mot de passe incorrect. », même en-tête `WWW-Authenticate`. Pour un e-mail inconnu, l'action vérifie quand même le mot de passe contre une empreinte bcrypt fixe de même coût, pour que le temps de réponse ne trahisse pas le compte.
-  - Toutes les routes sont fermées par défaut : le middleware `RequireAuthentication`, ajouté au groupe `api`, refuse toute requête sans jeton valide (`401` `unauthenticated`, `WWW-Authenticate: Bearer`, ou `Bearer error="invalid_token"` pour un jeton refusé, selon la RFC 6750). Seuls les contrôleurs marqués de l'attribut `#[PublicEndpoint]` (inscription et connexion) y échappent.
+  - Toutes les routes sont fermées par défaut : le middleware `RequireAuthentication`, ajouté au groupe `api`, refuse toute requête sans jeton valide (`401` `unauthenticated`, `WWW-Authenticate: Bearer`, ou `Bearer error="invalid_token"` pour un jeton refusé, selon la RFC 6750). Seuls les contrôleurs marqués de l'attribut `#[PublicEndpoint]` (inscription et connexion, puis la recherche de restaurants à l'étape 8) y échappent.
   - Le serveur relit l'utilisateur en base à chaque requête (garde `jwt` de Laravel par `Auth::viaRequest`) : un compte supprimé perd l'accès tout de suite, et c'est le rôle en base qui fait foi, pas celui du jeton. Le middleware oublie l'utilisateur de la requête précédente (`Auth::forgetGuards()`) : sans cela, un test qui change de jeton gardait le premier utilisateur.
   - La clé `JWT_SECRET` (64 caractères hexadécimaux, 256 bits) est tirée au hasard dans `.env` par `docker/setup.sh` ; sous 32 caractères, l'API refuse de signer ou de vérifier.
   - Contrat `2.0.0` : schéma `bearerAuth` appliqué à toutes les routes sauf `POST /tokens` et `POST /users`, réponse `401` ajoutée partout.
@@ -226,7 +226,7 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Un livreur voit les commandes payées ou livrées (`visibleTo`) et n'envoie que sa propre position : celle d'un autre livreur donne `403`.
   - Le refus est un `403` au format problème (`forbidden`, « Accès refusé »). Contrat `2.2.0`.
 - Pourquoi :
-  - C'est le cas 4 du bloc 2 : une route d'administration protégée seulement par l'authentification est ouverte à tout compte client. La règle doit être vérifiée par le serveur, pas par l'interface qui cache le bouton.
+  - C'est le cas 5 du bloc 2 : une route d'administration protégée seulement par l'authentification est ouverte à tout compte client. La règle doit être vérifiée par le serveur, pas par l'interface qui cache le bouton.
   - La règle est écrite à côté du code qu'elle protège : en ouvrant un contrôleur, on voit qui peut l'appeler. Avec le refus par défaut, oublier l'attribut ferme la route au lieu de l'ouvrir, et le test le signale.
   - Le `403` est ici honnête : la route existe et est documentée, cacher son existence n'apporterait rien. C'est la différence avec l'étape 4, où le `404` cache l'existence d'une ressource qui appartient à quelqu'un.
   - Pour la position d'un livreur, on répond `403` et pas `404` : les positions sont lisibles par tous les rôles, l'existence du livreur n'est pas un secret.
@@ -273,7 +273,7 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
     - statut d'une nouvelle commande toujours `pending` ;
     - statut d'un `PATCH` limité à `delivered` (étape 5).
 - Pourquoi :
-  - C'est le cas 5 du bloc 2 (affectation de masse) : `update($request->all())` laisse le client écrire n'importe quelle colonne, `role` compris. On passe ainsi de client à administrateur avec une seule requête.
+  - C'est le cas 6 du bloc 2 (affectation de masse) : `update($request->all())` laisse le client écrire n'importe quelle colonne, `role` compris. On passe ainsi de client à administrateur avec une seule requête.
   - Ignorer plutôt que refuser les champs inconnus : un client à jour avec une future version du contrat ne casse pas, et l'attaquant n'apprend rien sur les colonnes qui existent.
   - Les modèles gardent aussi une liste `#[Fillable]` : si quelqu'un écrit un jour `fill($request->all())`, `role` n'y figure pas. C'est une deuxième barrière, pas la première.
   - Un test qui passe dès son écriture ne prouve rien : les quatre protections déjà en place ont été vérifiées par sabotage (corps copié dans le modèle, prix lu dans le corps, minimum de quantité retiré, statut libre), et chaque sabotage fait passer un test au rouge.
@@ -321,6 +321,13 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Réécrire l'historique pour effacer `miamzy` : voir plus haut.
   - Un coffre à secrets (Vault, gestionnaire du fournisseur cloud) : la bonne réponse en production, disproportionnée pour un projet qui tourne sur un poste avec Docker.
   - Un outil d'analyse comme gitleaks : il n'est pas installé dans le projet ; la recherche par `git log --all -p` couvre les noms et les vraies valeurs.
+- Vérification finale, avant la promotion dans `main` :
+  - GitGuardian avait levé quatre alertes sur les pull requests du bloc 2, qui n'avaient pas été relues avant la fusion. Analyse de chaque alerte :
+    - deux « mots de passe » dans `bruno/` (`azerty`, `mauvais-N`) : faux positifs, ce sont des valeurs fausses exprès, pour les tests du mot de passe trop court et de la force brute ;
+    - les jetons de la preuve de l'étape 3 : fabriqués par l'attaquant (rôle changé, `alg: none`, autre clé), refusés par l'API, c'est le sujet de la preuve ;
+    - quatre vrais jetons dans les preuves de l'étape 2, signés avec la clé de l'API : expirés depuis longtemps (15 minutes et 5 secondes), et la clé a 256 bits d'aléa, donc impossible à retrouver à partir d'eux. Un jeton signé reste un échantillon de la clé : leur signature est masquée dans les preuves et la clé de signature a été changée (`05-verification-finale.md`).
+  - Les vraies valeurs actuelles de `.env` sont absentes de tout l'historique, et aucun fichier sensible n'est suivi par git.
+  - Écarté : réécrire l'historique pour effacer ces jetons, pour la même raison que `miamzy` ; avec la clé changée, ils ne valent plus rien.
 
 ## Étape 10 : Un jeton partenaire
 
@@ -333,7 +340,7 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Révocation : `DELETE /v1/admin/partner-tokens/{id}` remplit `revoked_at`. Le jeton reçoit `401` dès la requête suivante, et les autres jetons, même pour le même restaurant, ne changent pas.
   - Contrat `2.6.0`. Un index (`restaurant_id`, `id`) sur `orders` sert la liste paginée d'un restaurant.
 - Pourquoi :
-  - C'est le cas 9 du bloc 2 : une clé d'API qui ouvre toute l'API est un passe-partout. Le jeton partenaire est réduit à une action (lire), sur un périmètre (un restaurant), et on peut le couper à tout moment.
+  - C'est le cas 4 du bloc 2 : une clé d'API qui ouvre toute l'API est un passe-partout. Le jeton partenaire est réduit à une action (lire), sur un périmètre (un restaurant), et on peut le couper à tout moment.
   - Opaque plutôt que JWT : un partenaire garde son jeton des mois, il faut pouvoir le révoquer, donc le chercher en base à chaque appel. Un JWT n'apporterait rien, puisque sa signature ne dispense pas de cette recherche.
   - L'empreinte seule en base : une fuite de la base ne donne aucun jeton utilisable. SHA-256 suffit, sans bcrypt : le jeton a 256 bits d'aléa, il ne se devine pas comme un mot de passe.
   - Le préfixe `mzp_` : il évite une requête en base pour les jetons qui ne sont pas partenaires, et il permet aux outils de détection de secrets de reconnaître un jeton qui fuit.
