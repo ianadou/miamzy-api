@@ -22,6 +22,7 @@ final class UserProfileResource extends JsonResource
         return [
             'id' => $this->user->id,
             'displayName' => $this->displayName(),
+            'role' => $this->user->role,
             'memberSince' => $this->user->created_at?->toIso8601ZuluString(),
         ];
     }
