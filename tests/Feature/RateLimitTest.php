@@ -16,6 +16,7 @@ final class RateLimitTest extends TestCase
 
     public function test_returns_too_many_requests_problem_when_write_limit_is_exceeded(): void
     {
+        $this->signIn();
         config(['miamzy.rate_limit.writes' => 2]);
         $this->freezeTime();
         $dish = Dish::factory()->create();
@@ -43,6 +44,7 @@ final class RateLimitTest extends TestCase
 
     public function test_returns_too_many_requests_problem_when_read_limit_is_exceeded(): void
     {
+        $this->signIn();
         config(['miamzy.rate_limit.reads' => 1]);
         $user = User::factory()->create();
         $this->getJson("/v1/users/{$user->id}");
@@ -55,6 +57,7 @@ final class RateLimitTest extends TestCase
 
     public function test_tells_client_when_to_retry_when_limit_is_exceeded(): void
     {
+        $this->signIn();
         config(['miamzy.rate_limit.reads' => 1]);
         $this->freezeTime();
         $this->getJson('/v1/orders');
@@ -67,6 +70,7 @@ final class RateLimitTest extends TestCase
 
     public function test_exposes_quota_headers_when_limit_is_exceeded(): void
     {
+        $this->signIn();
         config(['miamzy.rate_limit.reads' => 1]);
         $this->getJson('/v1/orders');
 
@@ -77,6 +81,7 @@ final class RateLimitTest extends TestCase
 
     public function test_serves_other_client_when_first_client_is_limited(): void
     {
+        $this->signIn();
         config(['miamzy.rate_limit.reads' => 1]);
         $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])->getJson('/v1/orders');
         $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])->getJson('/v1/orders');
@@ -89,6 +94,7 @@ final class RateLimitTest extends TestCase
     #[Group('filet')]
     public function test_refuses_request_without_querying_database_when_limit_is_exceeded(): void
     {
+        $this->signIn();
         config(['miamzy.rate_limit.writes' => 1]);
         $order = Order::factory()->create(['status' => 'pending']);
         $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], ['Idempotency-Key' => fake()->uuid()]);
@@ -102,6 +108,7 @@ final class RateLimitTest extends TestCase
 
     public function test_keeps_reading_when_write_limit_is_exceeded(): void
     {
+        $this->signIn();
         config(['miamzy.rate_limit.reads' => 1, 'miamzy.rate_limit.writes' => 1]);
         $this->postJson('/v1/orders', []);
 
@@ -112,6 +119,7 @@ final class RateLimitTest extends TestCase
 
     public function test_counts_each_client_separately_when_behind_trusted_proxy(): void
     {
+        $this->signIn();
         config(['trustedproxy.proxies' => '10.0.0.1', 'miamzy.rate_limit.reads' => 1]);
         $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])->getJson('/v1/orders', ['X-Forwarded-For' => '203.0.113.10']);
         $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])->getJson('/v1/orders', ['X-Forwarded-For' => '203.0.113.10']);
@@ -123,6 +131,7 @@ final class RateLimitTest extends TestCase
 
     public function test_ignores_forwarded_address_when_sender_is_not_trusted_proxy(): void
     {
+        $this->signIn();
         config(['trustedproxy.proxies' => '10.0.0.1', 'miamzy.rate_limit.reads' => 1]);
         $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])->getJson('/v1/orders', ['X-Forwarded-For' => '203.0.113.10']);
 

@@ -116,3 +116,142 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien à corriger sur cette étape : j'ai validé le `PUT` sur la position courante, la dernière position seule gardée 2 minutes, et la limite de 30 positions par minute comptée par livreur.
+
+# Bloc 2 : sécuriser l'API
+
+## Cadre du bloc 2
+
+**Ce que j'ai demandé à l'IA :** réaliser les étapes du bloc 2 en autonomie, avec plusieurs agents si utile, de façon sécurisée et propre : mêmes règles que le TP 1 (TDD, sabotage de chaque test, contrat OpenAPI à jour, une branche par étape, CI verte avant chaque fusion), décisions prises dans la continuité de mes choix du TP 1 et écrites dans DECISIONS.md, commits et fusions à mon nom.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Les premiers commits portaient une ligne `Co-Authored-By` de l'IA, et GitHub l'affichait comme contributrice : je lui ai demandé de la retirer, les commits sont à mon seul nom. L'usage de l'IA est décrit ici, comme le demande le TP.
+
+## Réponses du bloc 2 (partie 1)
+
+**Ce que j'ai demandé à l'IA :** rédiger REPONSES-BLOC2.md comme j'avais rédigé REPONSES.md pour le premier exercice.
+
+**Ce qu'elle a bien fait :** elle a vérifié les requêtes SQL du cas 7 au lieu de répondre de mémoire : avec `%' OR '1'='1`, c'est `LIKE '%%'` qui renvoie toute la table, `'1'='1%'` étant faux.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Première version en listes à puces, alors que mon fichier de la partie 1 est en tableaux : refaite.
+- Deuxième version en tableaux, mais avec des lignes en double et des réponses trop longues : je lui ai remontré mon fichier. La version finale suit la même construction : les trois questions communes (problème, attaquant, règle), puis les questions du cas, des réponses courtes.
+
+## Étape 1: Comptes et rôles
+
+**Ce que j'ai demandé à l'IA :** les rôles client, livreur et administrateur, une inscription qui crée toujours un client, des mots de passe hachés et jamais renvoyés, et les comptes de démo.
+
+**Ce qu'elle a bien fait :** la capture de la table a montré que les cinq comptes de démo avaient la même empreinte (un seul calcul bcrypt pour tous, ce qui révèle des mots de passe identiques) : elle l'a vu et corrigé avant le commit. Le mot de passe de démo est tiré au hasard au premier lancement au lieu d'être écrit dans le dépôt. Chaque test a été vu en échec, puis vérifié par sabotage (SHA-256 à la place de bcrypt, rôle lu dans la requête).
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur le code de cette étape.
+
+## Étape 2: Une connexion qui rend un jeton
+
+**Ce que j'ai demandé à l'IA :** une connexion qui rend un jeton signé de 15 minutes au plus, la même erreur que le compte existe ou non, et toutes les routes du TP 1 fermées sans jeton.
+
+**Ce qu'elle a bien fait :** elle a lu le code de Laravel avant d'écrire le middleware et vu que la garde garde l'utilisateur d'une requête à l'autre dans les tests : un test changeait de jeton et restait connecté avec le premier. Elle a écrit ce test, puis la correction. Elle a aussi plafonné la durée de vie dans le code et égalisé le temps de réponse pour un e-mail inconnu. Sa première capture du jeton expiré était fausse (variable non exportée, ligne absente de mon `.env`) : elle l'a repérée et refaite. Elle a ensuite fait relire les étapes 1 et 2 par un second agent, sans lui donner ses conclusions : il a trouvé que 30 requêtes sans jeton bloquaient un livreur (la limite par livreur passait avant l'authentification), corrigé avec un test avant la fusion.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur le code de cette étape.
+
+## Étape 3: Un jeton qu'on ne peut pas modifier
+
+**Ce que j'ai demandé à l'IA :** rejouer l'incident 3 du cours contre mon API : un rôle changé à la main, un jeton sans signature et un jeton signé avec une autre clé doivent recevoir `401`.
+
+**Ce qu'elle a bien fait :** elle a ajouté des attaques que le sujet ne citait pas (un autre algorithme avec notre clé, un jeton signé sans date d'expiration, une autre audience) et a prouvé l'utilité des tests par sabotage, en remettant dans le code le bug exact du cas 3 (décoder le jeton sans le vérifier) : 5 tests au rouge.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
+
+## Étape 4: Chacun ses données
+
+**Ce que j'ai demandé à l'IA :** qu'un client ne voie, ne paie et ne lise que ses propres commandes et son propre profil, et que la ressource d'un autre réponde comme si elle n'existait pas.
+
+**Ce qu'elle a bien fait :** elle a trouvé une fuite que le sujet ne citait pas : les clés d'idempotence étaient partagées entre tous les clients, donc rejouer la clé d'un autre renvoyait sa réponse de paiement. Elle a aussi vu qu'un ancien test (« cache les champs privés dans la liste ») devenait vrai pour rien une fois la liste filtrée (une liste vide ne montre rien), et l'a réécrit pour qu'il vérifie une vraie commande.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
+
+## Étape 5: Des routes réservées à certains rôles
+
+**Ce que j'ai demandé à l'IA :** une route d'administration refusée aux clients, la livraison réservée aux livreurs, et un refus par défaut.
+
+**Ce qu'elle a bien fait :** elle a mis le refus par défaut dans le code (une route sans déclaration répond `403`) et l'a fait vérifier par un test qui parcourt toutes les routes, plutôt que de compter sur la vigilance. Elle a aussi refermé la position des livreurs, qu'un client pouvait encore modifier, et vérifié chaque règle par sabotage.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
+
+## Étape 6: Résister à la force brute
+
+**Ce que j'ai demandé à l'IA :** bloquer un compte après 5 échecs, même avec le bon mot de passe pendant le blocage, et journaliser les échecs sans le mot de passe.
+
+**Ce qu'elle a bien fait :** elle a compté aussi les e-mails inconnus, pour que le blocage ne rouvre pas l'énumération des comptes. Elle a remarqué que mon journal partait sur la sortie d'erreur du conteneur (`LOG_CHANNEL=stderr`) et non dans un fichier, et a pris la preuve au bon endroit. Un de ses sabotages était mal conçu (il ne testait rien) : elle l'a vu et l'a remplacé par celui qui compte, vérifier le blocage seulement après un mauvais mot de passe.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
+
+## Étape 7: Seuls les champs autorisés
+
+**Ce que j'ai demandé à l'IA :** qu'un `role: admin` envoyé ne change rien, qu'une quantité négative ou un statut inconnu donnent `422`, et qu'un prix envoyé soit ignoré.
+
+**Ce qu'elle a bien fait :** trois protections existaient déjà depuis le TP 1, donc leurs tests passaient dès leur écriture. Plutôt que de s'en contenter, elle a remis chaque faille dans le code (corps copié dans le modèle, prix lu dans le corps, minimum de quantité retiré, statut libre) pour prouver que chaque test la détecte.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
+
+## Étape 8: Une recherche sans injection SQL
+
+**Ce que j'ai demandé à l'IA :** une recherche de restaurants qui trouve les pizzerias avec `piz` et rien avec `' OR '1'='1`, sans concaténer le texte reçu.
+
+**Ce qu'elle a bien fait :** elle a vu que les restaurants générés s'appelaient tous « Chez <prénom> », donc la preuve « piz trouve les pizzerias » était impossible : elle a donné des noms par cuisine aux restaurants du seeder. Elle a aussi échappé `%` et `_`, que le sujet ne citait pas, et montré dans la preuve la requête SQL réellement envoyée, avec le texte à part dans les paramètres.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
+
+## Étape 9: Aucun secret dans le dépôt
+
+**Ce que j'ai demandé à l'IA :** aucun secret dans le code ni dans l'historique, un `.env.example`, une clé de signature d'au moins 32 caractères.
+
+**Ce qu'elle a bien fait :** elle a trouvé le seul secret de l'historique, le mot de passe `miamzy` de la base, et l'a changé au lieu de réécrire l'historique. Elle a aussi écrit un script qui change ce mot de passe sur mon installation sans perdre mes données, plutôt que de tout effacer. Deux de ses propres erreurs ont été repérées en route : la relecture de sécurité automatique a signalé un fichier de mot de passe lisible par tous (`644`), corrigé en `600` ; et son premier test « l'ancien mot de passe est refusé » ne prouvait rien (Postgres fait confiance aux connexions locales du conteneur). Elle l'a refait depuis le conteneur de l'API, là où le mot de passe est vraiment vérifié. Elle a testé l'installation neuve dans une copie à part, sans toucher à mon installation.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
+
+## Étape 10: Un jeton partenaire
+
+**Ce que j'ai demandé à l'IA :** un jeton partenaire qui lit les commandes d'un seul restaurant, refusé partout ailleurs, et révocable sans gêner les autres partenaires.
+
+**Ce qu'elle a bien fait :** elle a gardé seulement l'empreinte du jeton en base, et réutilisé le refus par défaut de l'étape 5 pour que le partenaire soit refusé sur toutes les autres routes sans règle de plus. Dans sa première preuve, elle avait mal masqué le jeton (52 caractères sur 64 restaient visibles) : elle l'a vu avant de committer, a révoqué ce jeton et a refait la preuve avec le jeton entièrement masqué.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
+
+## Étape 11: Des tests d'attaque automatisés
+
+**Ce que j'ai demandé à l'IA :** au moins 6 tests d'attaque automatisés, une seule commande pour tout lancer, et un README qui explique le lancement, les tests et les comptes de démo.
+
+**Ce qu'elle a bien fait :** les tests d'attaque étaient écrits au fil des étapes, avant le code (88 au total, 90 après la relecture de sécurité). Elle les a regroupés sous une commande, `composer test:attaques`, sur le modèle du groupe `filet` que j'avais créé au TP 1, et ajouté au README un tableau qui relie chaque attaque à sa classe de test et à la réponse attendue.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
+
+## Relecture de sécurité des étapes 3 à 10
+
+**Ce que j'ai demandé à l'IA :** travailler de façon sécurisée et qualitative.
+
+**Ce qu'elle a bien fait :** avant de fusionner l'étape 10, elle a fait relire les étapes 3 à 10 par un agent indépendant, qui ne connaissait pas ses conclusions. Il n'a pas trouvé de faille grave, mais trois défauts réels : le blocage de connexion contournable par des essais en parallèle (15 au lieu de 5), l'e-mail en clair dans les journaux, et le mot de passe de la base visible dans la liste des processus pendant le script de changement. Elle les a corrigés avec des tests. Sa première correction du blocage était elle-même fausse : elle remettait le compteur à zéro au moment du blocage, et 10 essais sur 15 passaient. Elle l'a vu en rejouant l'attaque en direct, puis l'a couverte par un test avant de la corriger.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette relecture.
+
+## Vérification finale avant le rendu
+
+**Ce que j'ai demandé à l'IA :** nettoyer le dépôt, ne garder que `main` avec un tag final, et vérifier avant que la sécurité et les attentes du sujet sont respectées.
+
+**Ce qu'elle a bien fait :** elle a fait vérifier chaque étape par un agent indépendant, avec la liste des attentes du sujet, et a relu les alertes GitGuardian des pull requests. Elle a refait les preuves fautives et changé la clé de signature, car quatre vrais jetons (expirés) figuraient dans les preuves de l'étape 2.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- La preuve de l'étape 2 « routes du TP 1 sans jeton » montrait des `404` au lieu des `401` : la commande `curl` passait le chemin séparément de l'adresse. L'IA ne l'avait pas vu en générant la preuve ; la vérification finale l'a trouvé et la preuve a été refaite.
+- Le journal de l'étape 6 montrait encore l'e-mail en clair, alors que la relecture de sécurité l'avait remplacé par son empreinte : preuve refaite.
+- Trois renvois aux cas du bloc 2 étaient faux dans `DECISIONS.md` (étapes 5, 7 et 10) : corrigés.
+- Les GitGuardian en échec n'avaient pas été relus avant la fusion, contrairement à la règle de `docs/ci.md` : analysés après coup, voir `DECISIONS.md` (étape 9).

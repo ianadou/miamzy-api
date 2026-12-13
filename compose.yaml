@@ -11,14 +11,22 @@ x-app: &app
     - .:/app:z
 
 services:
+  secrets:
+    <<: *app
+    command: ["sh", "docker/secrets.sh"]
+
   db:
     image: postgres:18-alpine
+    entrypoint: ["sh", "-c", "export POSTGRES_PASSWORD=\"$$(cat /run/miamzy-secrets/db_password)\" && exec docker-entrypoint.sh postgres"]
     environment:
       POSTGRES_DB: ${DB_DATABASE:-miamzy}
       POSTGRES_USER: ${DB_USERNAME:-miamzy}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-miamzy}
     volumes:
       - db-data:/var/lib/postgresql
+      - ./docker/secrets:/run/miamzy-secrets:ro,z
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 30s

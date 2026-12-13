@@ -101,3 +101,268 @@
 [#24]: https://github.com/ianadou/miamzy-api/pull/24
 [#26]: https://github.com/ianadou/miamzy-api/pull/26
 [#28]: https://github.com/ianadou/miamzy-api/pull/28
+
+# Journal de décisions, bloc 2 : Groupe Eddin ADOU
+
+## Rôles et droits
+
+Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut dire que la ressource d'un autre est traitée comme inexistante (étape 4), « 403 » que la route est connue mais refusée à ce rôle (étape 5). Sans jeton, toute route autre que l'inscription, la connexion et la recherche répond `401`.
+
+| Route | Client | Livreur | Admin | Jeton partenaire |
+|---|---|---|---|---|
+| `POST /v1/users` (inscription) | public | public | public | public |
+| `POST /v1/tokens` (connexion) | public | public | public | public |
+| `GET /v1/restaurants?q=` (recherche) | public | public | public | public |
+| `GET /v1/users/{id}` | le sien, sinon 404 | le sien, sinon 404 | tous | 403 |
+| `PATCH /v1/users/{id}` | le sien, sinon 404 | le sien, sinon 404 | le sien, sinon 404 | 403 |
+| `GET /v1/orders` | les siennes | 403 | 403 | 403 |
+| `POST /v1/orders` | pour lui-même | 403 | 403 | 403 |
+| `GET /v1/orders/{id}` | la sienne, sinon 404 | payée ou livrée, sinon 404 | toutes | 403 |
+| `POST /v1/orders/{id}/payments` | la sienne, sinon 404 | 403 | 403 | 403 |
+| `PATCH /v1/orders/{id}` (statut `delivered`) | 403 | une commande payée | 403 | 403 |
+| `PUT /v1/couriers/{id}/position` | 403 | la sienne, sinon 403 | 403 | 403 |
+| `GET /v1/couriers/{id}/position` | oui | oui | oui | 403 |
+| `GET /v1/admin/orders` | 403 | 403 | oui | 403 |
+| `POST /v1/admin/partner-tokens`, `DELETE /v1/admin/partner-tokens/{id}` | 403 | 403 | oui | 403 |
+| `GET /v1/restaurants/{id}/orders` | 403 | 403 | 403 | son restaurant, sinon 403 |
+
+## Étape 1 : Comptes et rôles
+
+- Ce qu'on a décidé :
+  - Trois rôles dans une colonne `users.role` (`client`, `courier`, `admin`, contrainte `CHECK`, `client` par défaut) et l'enum PHP `Role`. Un livreur est un compte `courier` relié à sa ligne de `couriers` par `couriers.user_id` (unique).
+  - Inscription par `POST /v1/users` (`name`, `email`, `password`) : l'action `RegisterUser` écrit chaque champ un par un et pose `Role::Client` elle-même. Un champ `role` envoyé est ignoré, comme tout champ inconnu ; la réponse `201` est le profil (`id`, `displayName`, `role`, `memberSince`) avec l'en-tête `Location`.
+  - Mot de passe haché avec bcrypt (`Hash::make`, coût 12, le défaut de Laravel), au moins 12 caractères et au plus 72 octets ; l'e-mail est enregistré en minuscules.
+  - Aucune route ne crée de livreur ni d'administrateur, et aucune ne change un rôle : ces comptes se créent sur le serveur (seeder, console). Les comptes de démo (2 clients, 2 livreurs, 1 admin, adresses `@miamzy.example`) sont créés par `DemoAccountSeeder` à chaque démarrage, même sur une base déjà remplie, avec le mot de passe `MIAMZY_DEMO_PASSWORD` tiré au hasard par `docker/setup.sh` dans `.env` au premier lancement.
+  - Contrat `1.3.0` : route `POST /users` et champ `role` ajoutés au profil.
+- Pourquoi :
+  - bcrypt est lent exprès et sale chaque empreinte : un attaquant qui vole la table ne peut tester que quelques milliers de mots de passe par seconde et par carte graphique, et doit recommencer pour chaque compte. SHA-256 est conçu pour être rapide (des milliards d'essais par seconde sur une carte graphique) et, sans sel, deux mots de passe identiques donnent la même empreinte : les tables précalculées les retrouvent tout de suite.
+  - La limite de 72 octets est celle de bcrypt : au-delà, il ignore la fin du mot de passe en silence.
+  - Le rôle n'est jamais lu dans la requête : c'est la seule façon de garantir qu'une inscription ne fabrique pas un administrateur (affectation de masse, OWASP API3). Écrire les champs un par un rend la liste visible dans l'action.
+  - Un mot de passe de démo écrit dans le dépôt ouvrirait le compte admin de toute installation ; tiré au hasard, il est propre à chaque machine et ne quitte jamais `.env`.
+  - Une empreinte par compte de démo : avec un seul calcul pour les cinq, la capture montrait cinq empreintes identiques, ce qui révèle que les mots de passe sont les mêmes.
+- Ce qu'on a écarté, et pourquoi :
+  - SHA-256, même salé : trop rapide, il ne freine pas une attaque par force brute.
+  - Argon2id : recommandé en premier par l'OWASP et disponible dans notre PHP, mais il demande de régler la mémoire selon le serveur, et bcrypt au coût 12 reste dans les recommandations de l'OWASP. Le changement se fera par `Hash::needsRehash` à la connexion si besoin.
+  - Le cast `hashed` d'Eloquent : il n'est pas appliqué par l'insertion groupée des seeders, et il accepte tel quel une valeur qui ressemble déjà à une empreinte bcrypt. `Hash::make` dans l'action est explicite.
+  - Une route admin qui crée des administrateurs : un compte admin volé pourrait en créer d'autres ; rien dans le TP ne le demande.
+  - Refuser l'inscription d'un e-mail déjà pris sans le dire : il faudrait un e-mail de confirmation (réponse identique dans les deux cas). Limite connue : la réponse `422` « adresse déjà utilisée » révèle qu'un compte existe ; la limite de 20 écritures par minute et par IP freine ce test en série.
+  - Hacher séparément les 200 clients générés : 200 calculs bcrypt ajouteraient environ une minute au premier lancement ; ils gardent une empreinte commune d'un mot de passe tiré au hasard que personne ne connaît, et ne servent pas à se connecter.
+
+## Étape 2 : Une connexion qui rend un jeton
+
+- Ce qu'on a décidé :
+  - `POST /v1/tokens` (`email`, `password`) renvoie `200` et `{ accessToken, tokenType: "Bearer", expiresIn }`. Le jeton est un JWT signé en HS256 par `firebase/php-jwt` (`JsonWebTokens`), avec `iss`, `aud`, `iat`, `exp`, `sub` (identifiant de l'utilisateur) et `role`.
+  - Durée de vie : `MIAMZY_JWT_TTL_SECONDS` (900 par défaut), plafonnée à 900 secondes dans le code (`UserTokens::MAX_TTL_SECONDS`) : la configuration peut raccourcir la durée, jamais l'allonger. À l'expiration, le client reçoit `401` et se reconnecte : pas de jeton de rafraîchissement.
+  - Mauvais mot de passe et e-mail inconnu donnent la même réponse : `401` `invalid-credentials`, « E-mail ou mot de passe incorrect. », même en-tête `WWW-Authenticate`. Pour un e-mail inconnu, l'action vérifie quand même le mot de passe contre une empreinte bcrypt fixe de même coût, pour que le temps de réponse ne trahisse pas le compte.
+  - Toutes les routes sont fermées par défaut : le middleware `RequireAuthentication`, ajouté au groupe `api`, refuse toute requête sans jeton valide (`401` `unauthenticated`, `WWW-Authenticate: Bearer`, ou `Bearer error="invalid_token"` pour un jeton refusé, selon la RFC 6750). Seuls les contrôleurs marqués de l'attribut `#[PublicEndpoint]` (inscription et connexion, puis la recherche de restaurants à l'étape 8) y échappent.
+  - Le serveur relit l'utilisateur en base à chaque requête (garde `jwt` de Laravel par `Auth::viaRequest`) : un compte supprimé perd l'accès tout de suite, et c'est le rôle en base qui fait foi, pas celui du jeton. Le middleware oublie l'utilisateur de la requête précédente (`Auth::forgetGuards()`) : sans cela, un test qui change de jeton gardait le premier utilisateur.
+  - La clé `JWT_SECRET` (64 caractères hexadécimaux, 256 bits) est tirée au hasard dans `.env` par `docker/setup.sh` ; sous 32 caractères, l'API refuse de signer ou de vérifier.
+  - Contrat `2.0.0` : schéma `bearerAuth` appliqué à toutes les routes sauf `POST /tokens` et `POST /users`, réponse `401` ajoutée partout.
+- Pourquoi :
+  - Le contenu d'un JWT est lisible par quiconque le détient (il est seulement encodé en base64) : on n'y met que ce qui sert à reconnaître l'utilisateur, jamais l'e-mail, le nom, le téléphone ni bien sûr le mot de passe ou son empreinte.
+  - HS256 : un seul programme signe et vérifie les jetons, une clé partagée suffit ; la bibliothèque impose l'algorithme attendu (`new Key($secret, 'HS256')`), ce qui ferme `alg: none` et la confusion d'algorithmes.
+  - 15 minutes limitent la durée d'utilisation d'un jeton volé, puisqu'un JWT ne se révoque pas.
+  - Un `401` identique empêche l'énumération des comptes (cas 2 du bloc 2).
+  - Fermer par défaut : une route ajoutée demain est protégée sans y penser ; il faut un geste visible (`#[PublicEndpoint]`) pour l'ouvrir.
+  - L'authentification passe après le compteur de requêtes : un client qui dépasse la limite est refusé avant toute lecture en base (le test de l'étape 6 du TP 1 reste vrai).
+  - Rendre l'authentification obligatoire casse tous les clients existants : c'est un changement majeur du contrat (semver), d'où `2.0.0`.
+- Ce qu'on a écarté, et pourquoi :
+  - RS256 (clé privée et clé publique) : utile quand d'autres services vérifient nos jetons sans pouvoir en signer ; ici l'API est seule.
+  - Laravel Sanctum : ses jetons sont des chaînes opaques stockées en base, pas des JWT ; le TP demande un jeton signé qu'on peut décoder et modifier à la main (étape 3).
+  - Faire confiance au `role` du jeton sans relire la base : un rôle retiré resterait valable jusqu'à 15 minutes. Coût de la relecture : une requête par clé primaire à chaque appel ; la lecture de la position d'un livreur (étape 9 du TP 1) ne touche plus seulement Redis, son test vérifie maintenant qu'elle ne lit pas la table `couriers`.
+  - Jeton de rafraîchissement : il faudrait le stocker, le révoquer et le faire tourner ; hors du périmètre, le client se reconnecte.
+  - Passer en `/v2` : aucune appli n'est déployée avec la v1, et le TP demande que les routes du TP 1 répondent `401`. Le préfixe reste `/v1`, la version du contrat signale la rupture.
+  - Un message différent pour un jeton absent et un jeton refusé ? Gardé, car il n'apprend rien à un attaquant (il sait s'il a envoyé un jeton) et aide le client à savoir s'il doit se reconnecter.
+- Après relecture de sécurité (agent indépendant) :
+  - La limite par livreur de l'étape 9 du TP 1 passe avant l'authentification et ne comptait que `courierId` : 30 requêtes sans jeton bloquaient le vrai livreur. Elle compte maintenant chaque envoyeur : `courierId` plus le `sub` d'un jeton dont la signature est vérifiée (sans lire la base, le refus reste sans requête SQL), sinon l'adresse IP. Test et preuve ajoutés.
+  - Les comptes de démo, admin compris, partagent un mot de passe et étaient recréés à chaque démarrage : ils ne sont plus créés en production (`app()->isProduction()`).
+  - Les paramètres `$password` des actions portent `#[\SensitiveParameter]` : un mot de passe n'apparaît jamais dans la trace d'une exception journalisée.
+  - Limites connues, gardées : le `422` « adresse déjà utilisée » de l'inscription révèle qu'un compte existe (voir étape 1) ; deux inscriptions simultanées avec la même adresse donnent une `500` à l'une d'elles (l'index unique tranche) ; `404`, `405` et `OPTIONS` répondent sans jeton, car le routeur de Laravel tranche avant les middlewares (le contrat est public de toute façon).
+
+## Étape 3 : Un jeton qu'on ne peut pas modifier
+
+- Ce qu'on a décidé :
+  - Le code vérifie le jeton, il ne se contente pas de le lire : la seule ligne qui ouvre un jeton est `JWT::decode($token, new Key($this->secret(), self::ALGORITHM))` dans `app/Auth/JsonWebTokens.php`. Elle recalcule la signature HS256 avec notre clé et la compare à celle du jeton, contrôle `exp`, `iat` et `nbf`, puis le code exige en plus `iss`, `aud` et `exp`.
+  - Un jeton sans signature (`alg: none`) est refusé : l'objet `Key` fixe l'algorithme attendu à HS256, et la bibliothèque rejette tout jeton qui en annonce un autre, `none` compris, avant même de calculer la signature.
+  - Huit tests d'attaque (`TamperedTokenTest`) : rôle changé à la main, utilisateur changé à la main, `alg: none`, autre clé, autre algorithme avec notre clé (HS512), jeton signé sans `exp`, jeton signé pour une autre audience, et un témoin signé correctement qui passe. Les deux outils de la preuve, `scripts/forger-jeton.py` et `scripts/decode-jwt.sh`, sont dans le dépôt pour rejouer l'attaque.
+- Pourquoi :
+  - Changer un seul caractère du contenu change la signature attendue : sans la clé, impossible de la recalculer. C'est exactement ce qui manquait dans le cas 3 du cours, qui décodait le jeton en base64 et le croyait.
+  - Accepter l'algorithme annoncé par le jeton lui-même serait laisser l'attaquant choisir comment on le vérifie (`none`, ou confusion entre algorithmes) : l'algorithme est donc fixé côté serveur.
+  - Un jeton signé sans date d'expiration serait valable pour toujours s'il fuyait : on le refuse même si sa signature est bonne.
+  - Les tests ont été vérifiés par sabotage : avec un simple décodage base64 à la place de `JWT::decode`, 5 tests passent au rouge ; en rendant `exp` facultatif, le test du jeton sans expiration passe au rouge.
+- Ce qu'on a écarté, et pourquoi :
+  - Écrire notre propre vérification de signature : `hash_hmac` et une comparaison à temps constant suffisent en théorie, mais une bibliothèque maintenue et auditée gère déjà les cas pièges (en-tête mal formé, `kid`, algorithmes).
+  - Lire l'algorithme dans l'en-tête du jeton pour choisir la clé (`kid`, liste de clés) : une seule clé et un seul algorithme suffisent ici, et c'est la configuration la plus difficile à mal utiliser.
+
+## Étape 4 : Chacun ses données
+
+- Ce qu'on a décidé :
+  - L'identité vient toujours du jeton : les contrôleurs reçoivent l'utilisateur connecté (`#[CurrentUser] User $user`) et le passent aux requêtes et aux actions. Le `userId` du corps de `POST /v1/orders` n'est plus lu : la commande appartient à l'utilisateur du jeton.
+  - Le filtre est dans la requête SQL, pas après : `Order::ownedBy($user)` (les siennes) pour la liste et le paiement, `Order::visibleTo($user)` pour la lecture (les siennes, toutes pour un administrateur). `ShowUserProfile` fait de même pour les profils.
+  - La commande ou le profil d'un autre donne `404`, la même réponse, au mot près, qu'un identifiant qui n'existe pas.
+  - Payer la commande d'un autre donne `404` et ne paie rien.
+  - Les clés d'idempotence appartiennent à un utilisateur (colonne `user_id`, unicité sur `user_id` et `key`).
+  - Contrat `2.1.0` : `userId` retiré de `CreateOrderRequest`, règles de visibilité décrites sur chaque route.
+- Pourquoi :
+  - C'est le cas 1 du bloc 2 (IDOR) : une route qui fait confiance à l'identifiant reçu laisse lire les commandes des autres en changeant un nombre dans l'URL.
+  - `404` plutôt que `403` : un `403` confirmerait que la commande existe et laisserait compter les commandes de la plateforme ; le `404` ne dit rien de plus qu'une commande inexistante.
+  - Filtrer dans la requête, c'est une seule règle pour lire et payer : impossible d'oublier le contrôle dans un contrôleur, et la commande d'un autre n'est même jamais chargée en mémoire.
+  - Les clés d'idempotence étaient globales : un autre client qui rejouait la même clé sur la même URL avec le même corps recevait la réponse enregistrée du premier, donc son paiement. Un test le prouve.
+  - Un index (`user_id`, `id`) sur `orders` sert la liste paginée « mes commandes » sans parcourir la table.
+- Ce qu'on a écarté, et pourquoi :
+  - Une Policy Laravel (`$this->authorize('view', $order)`) : il faut d'abord charger la commande, puis penser à appeler la règle dans chaque contrôleur ; le filtre dans la requête ne s'oublie pas.
+  - Garder `userId` obligatoire et vérifier qu'il est égal à l'utilisateur du jeton : un champ qui ne peut prendre qu'une valeur ne sert à rien.
+  - Faire de la vérification en `403` pour l'administrateur : il voit tout, la question ne se pose pas pour lui ; les refus par rôle sont l'étape 5.
+  - La migration vide les clés d'idempotence existantes : elles ne vivent que 24 heures et n'avaient pas de propriétaire à qui les rattacher.
+
+## Étape 5 : Des routes réservées à certains rôles
+
+- Ce qu'on a décidé :
+  - Chaque contrôleur déclare qui peut l'appeler, avec l'attribut `#[AllowRoles(...)]`, par exemple `#[AllowRoles(Role::Admin)]` sur `ListAllOrdersController`. Un middleware global du groupe `api`, `AuthorizeRole`, placé juste après l'authentification, compare le rôle de l'utilisateur (lu en base) à cette liste.
+  - Refus par défaut : une route sans `#[AllowRoles]` ni `#[PublicEndpoint]` répond `403` à tout le monde, administrateur compris. Un test parcourt toutes les routes `/v1` et échoue si l'une d'elles ne déclare rien ; un autre enregistre une route sans attribut et vérifie le `403`.
+  - Les droits suivent le tableau « Rôles et droits » plus haut. `GET /v1/admin/orders` donne la liste de toutes les commandes, même pagination que `GET /v1/orders`, réservée à l'administrateur.
+  - `PATCH /v1/orders/{id}` avec `{"status": "delivered"}` : réservé au livreur, seulement pour une commande payée. Il fait passer la commande au nouveau statut `delivered`, ajouté à l'énumération et à la contrainte `CHECK` de la colonne.
+  - Refus du `PATCH` : une deuxième livraison donne `409` ; tout autre statut, connu (`pending`) ou non (`volee`), donne `422`.
+  - Un livreur voit les commandes payées ou livrées (`visibleTo`) et n'envoie que sa propre position : celle d'un autre livreur donne `403`.
+  - Le refus est un `403` au format problème (`forbidden`, « Accès refusé »). Contrat `2.2.0`.
+- Pourquoi :
+  - C'est le cas 5 du bloc 2 : une route d'administration protégée seulement par l'authentification est ouverte à tout compte client. La règle doit être vérifiée par le serveur, pas par l'interface qui cache le bouton.
+  - La règle est écrite à côté du code qu'elle protège : en ouvrant un contrôleur, on voit qui peut l'appeler. Avec le refus par défaut, oublier l'attribut ferme la route au lieu de l'ouvrir, et le test le signale.
+  - Le `403` est ici honnête : la route existe et est documentée, cacher son existence n'apporterait rien. C'est la différence avec l'étape 4, où le `404` cache l'existence d'une ressource qui appartient à quelqu'un.
+  - Pour la position d'un livreur, on répond `403` et pas `404` : les positions sont lisibles par tous les rôles, l'existence du livreur n'est pas un secret.
+  - Un livreur ne voit pas les commandes en attente de paiement : elles ne sont pas encore à livrer.
+- Ce qu'on a écarté, et pourquoi :
+  - Un middleware `role:admin` ajouté route par route dans `routes/api.php` : une route où on l'oublie reste ouverte (autorisation par défaut).
+  - Les Gates et Policies de Laravel pour les rôles : elles s'appellent dans chaque contrôleur et ne refusent rien si on oublie l'appel. Elles restent utiles pour des règles sur une ressource, que l'étape 4 a mises dans les requêtes.
+  - Laisser le client choisir n'importe quel statut : une machine à états limitée à « payée vers livrée » suffit au sujet et ferme les retours en arrière.
+
+## Étape 6 : Résister à la force brute
+
+- Ce qu'on a décidé :
+  - Les échecs de connexion sont comptés par compte, dans Redis (`RateLimiter` de Laravel, `app/Auth/LoginAttempts.php`). La clé est l'empreinte SHA-256 de l'e-mail en minuscules.
+  - Au 5e échec en moins de 15 minutes, le compte est bloqué 15 minutes : `429` (`too-many-requests`) avec `Retry-After` en secondes. Réglable par `MIAMZY_LOGIN_MAX_FAILURES` et `MIAMZY_LOGIN_LOCKOUT_SECONDS`.
+  - Le blocage est vérifié avant le mot de passe : pendant le blocage, même le bon mot de passe reçoit `429`. Une connexion réussie remet le compteur à zéro.
+  - Un e-mail inconnu est compté et bloqué exactement comme un compte existant.
+  - Chaque échec est journalisé (niveau `warning`) avec l'empreinte du compte (SHA-256 de l'e-mail), l'adresse IP et le nombre d'échecs, de même que chaque tentative refusée pendant le blocage. Le mot de passe tenté n'est jamais journalisé, et le paramètre `$password` porte `#[\SensitiveParameter]` (étape 2) pour ne pas apparaître dans une trace d'exception.
+- Pourquoi :
+  - C'est le cas 2 du bloc 2 : la limite par adresse IP du TP 1 (20 écritures par minute) n'empêche pas un attaquant qui change d'adresse de tester des milliers de mots de passe sur un même compte. Compter par compte l'arrête à 5 essais toutes les 15 minutes, quel que soit le nombre d'adresses.
+  - Vérifier le blocage avant le mot de passe : sinon l'attaquant continuerait à tester pendant le blocage et saurait qu'il a trouvé quand la réponse change.
+  - Compter aussi les e-mails inconnus : sinon le `429` n'apparaîtrait que pour les comptes existants, et l'énumération fermée à l'étape 2 rouvrirait.
+  - L'empreinte de l'e-mail comme clé : Redis ne contient pas la liste des adresses visées.
+  - Le journal permet de repérer une attaque (beaucoup d'échecs, beaucoup de comptes, une même adresse IP) ; y écrire le mot de passe tenté ferait du journal une liste de mots de passe, parfois les vrais avec une faute de frappe.
+- Ce qu'on a écarté, et pourquoi :
+  - Compter par adresse IP seulement : c'est ce que fait déjà la limite d'écriture, et c'est ce que l'attaque contourne.
+  - Compter par couple compte et adresse IP : le vrai propriétaire ne serait pas gêné par un attaquant, mais un attaquant qui change d'adresse retrouverait 5 essais à chaque fois. Le prix du choix retenu : quelqu'un peut bloquer le compte d'un autre 15 minutes en se trompant exprès. On l'accepte, le blocage est court et ne divulgue rien.
+  - Un blocage définitif qui demande un administrateur : déni de service trop facile.
+  - Un CAPTCHA après quelques échecs : hors du périmètre d'une API sans interface.
+- Après relecture de sécurité (agent indépendant, étapes 3 à 10) :
+  - Les essais envoyés en parallèle passaient tous le contrôle : l'échec n'était compté qu'après bcrypt, et 15 requêtes simultanées vérifiaient 15 mots de passe. Chaque essai est maintenant réservé avant bcrypt par une incrémentation atomique du compteur Redis ; au-delà de 5, `429` sans vérifier le mot de passe. Test et preuve (`04-essais-en-parallele.md`) ajoutés.
+  - Le journal contenait l'e-mail tel que saisi : une donnée personnelle, et parfois un mot de passe collé dans le mauvais champ. Il contient maintenant l'empreinte du compte ; pour enquêter sur un compte, on calcule l'empreinte de son e-mail.
+  - Limites connues, gardées : n'importe qui peut bloquer un compte, administrateur compris, 15 minutes avec 5 requêtes (voir plus haut) ; un livreur peut marquer livrée n'importe quelle commande payée, car le modèle ne rattache pas une commande à un livreur (ce serait la prochaine étape, avec une affectation) ; le jeton partenaire voit le `userId` et le code promo des commandes, plus que ce dont un restaurant a besoin.
+
+## Étape 7 : Seuls les champs autorisés
+
+- Ce qu'on a décidé :
+  - Chaque route d'écriture a une `FormRequest` qui nomme les champs acceptés. Les actions lisent ces champs un par un et les affectent un par un (`$user->name = $name`). Jamais de `create($request->all())` ni de `fill($request->all())`.
+  - Les champs non prévus sont ignorés en silence. Les champs prévus mais invalides donnent `422` avec le champ fautif dans `errors`.
+  - `PATCH /v1/users/{id}` modifie son propre profil. Il ne lit que `name`, obligatoire, 100 caractères au plus ; `role`, `email` et `password` envoyés sont ignorés. Le profil d'un autre donne `404`, comme en lecture (étape 4).
+  - Contrat `2.4.0`.
+  - Ce que le TP 1 faisait déjà, maintenant couvert par des tests d'attaque :
+    - prix lu dans la carte en base, jamais dans le corps ;
+    - quantité entre 1 et 50 ;
+    - statut d'une nouvelle commande toujours `pending` ;
+    - statut d'un `PATCH` limité à `delivered` (étape 5).
+- Pourquoi :
+  - C'est le cas 6 du bloc 2 (affectation de masse) : `update($request->all())` laisse le client écrire n'importe quelle colonne, `role` compris. On passe ainsi de client à administrateur avec une seule requête.
+  - Ignorer plutôt que refuser les champs inconnus : un client à jour avec une future version du contrat ne casse pas, et l'attaquant n'apprend rien sur les colonnes qui existent.
+  - Les modèles gardent aussi une liste `#[Fillable]` : si quelqu'un écrit un jour `fill($request->all())`, `role` n'y figure pas. C'est une deuxième barrière, pas la première.
+  - Un test qui passe dès son écriture ne prouve rien : les quatre protections déjà en place ont été vérifiées par sabotage (corps copié dans le modèle, prix lu dans le corps, minimum de quantité retiré, statut libre), et chaque sabotage fait passer un test au rouge.
+- Ce qu'on a écarté, et pourquoi :
+  - Répondre `422` à tout champ inconnu (`additionalProperties: false` côté requête) : plus strict, mais le contrat devient cassant pour les clients. L'important est que le serveur ne lise pas ces champs.
+  - Une route de changement de rôle pour l'administrateur : le sujet ne la demande pas, et la seule façon de devenir livreur ou administrateur reste les comptes de démo.
+
+## Étape 8 : Une recherche sans injection SQL
+
+- Ce qu'on a décidé :
+  - `GET /v1/restaurants?q=` cherche `q` n'importe où dans le nom, sans distinction de casse. C'est une route publique (`#[PublicEndpoint]`), limitée à 20 résultats par ordre alphabétique ; `q` fait 100 caractères au plus, sinon `422`.
+  - La requête est construite par Eloquent : `whereLike('name', '%'.$terme.'%')` dans `app/Queries/SearchRestaurants.php`. Le texte reçu part vers PostgreSQL comme paramètre lié (`ilike ?`), jamais collé dans la chaîne SQL.
+  - `%`, `_` et `\` sont échappés dans le terme : ce sont des caractères ordinaires, pas des jokers.
+  - Pour la démonstration, le seeder donne aux 20 restaurants des noms par type de cuisine, dont trois pizzerias.
+  - Contrat `2.5.0`.
+  - `scripts/sql-recherche.php` affiche la requête et ses paramètres réellement envoyés à la base.
+- Pourquoi :
+  - C'est le cas 7 du bloc 2 : en collant le texte dans la requête, `' OR '1'='1` ferme la chaîne et ajoute une condition toujours vraie, et l'attaquant écrit la fin de notre requête.
+  - Avec un paramètre lié, la base reçoit la requête et le texte séparément : `' OR '1'='1` est cherché tel quel dans les noms, et aucun nom ne le contient.
+  - Échapper les jokers : sans cela, `?q=%` ou `?q=_` renverraient toute la table. Ce n'est pas une injection, mais c'est une recherche qui ne fait pas ce qu'on lui demande.
+  - Un test vérifie que le texte reçu n'apparaît pas dans la requête SQL mais dans ses paramètres. Remettre le code du cas 7 (`whereRaw` avec concaténation) fait passer 4 tests au rouge.
+- Ce qu'on a écarté, et pourquoi :
+  - Filtrer les caractères dangereux (apostrophes, mots-clés SQL) : une liste noire est toujours incomplète, et elle refuserait des noms légitimes comme « L'Atelier ».
+  - La recherche plein texte de PostgreSQL (`tsvector`) : plus puissante, mais inutile pour 20 restaurants et une recherche par morceau de nom.
+  - `whereRaw` avec des `?` : sûr lui aussi, mais Eloquent écrit déjà la requête sans SQL à la main.
+
+## Étape 9 : Aucun secret dans le dépôt
+
+- Ce qu'on a décidé :
+  - Tous les secrets sont lus dans l'environnement (`.env`, ignoré par git). `.env.example` les nomme sans valeur : `APP_KEY`, `JWT_SECRET`, `MIAMZY_DEMO_PASSWORD`, `DB_PASSWORD`.
+  - Un service Docker `secrets` passe avant tous les autres (`docker/secrets.sh`). Il crée `.env` s'il manque et tire au hasard chaque secret vide : 24 octets pour la base, 32 pour la clé de signature (64 caractères hexadécimaux), 12 pour les comptes de démo. `.env` passe en `600`.
+  - Postgres ne reçoit plus son mot de passe par une variable écrite dans `compose.yaml` (`${DB_PASSWORD:-miamzy}`). Il le lit dans `docker/secrets/db_password`, fichier en `600` dans un dossier en `700`, ignoré par git. Le point d'entrée du conteneur le lit en `root` avant de lancer Postgres.
+  - L'ancien mot de passe par défaut, `miamzy`, reste dans l'historique : on ne réécrit pas l'historique, on change le mot de passe. Une installation neuve en tire un au hasard. Une installation existante le change sans perdre ses données avec `scripts/changer-mot-de-passe-base.sh` (`ALTER ROLE` envoyé à `psql` par l'entrée standard, pour que le mot de passe n'apparaisse pas dans la liste des processus, puis mise à jour de `.env` et du fichier).
+  - La clé de signature fait au moins 32 caractères, sinon l'API refuse de signer comme de vérifier (étape 2).
+  - Des tests vérifient que `.env.example` ne contient aucune valeur secrète, que `.env` et le dossier des secrets sont ignorés, et que `compose.yaml` ne contient pas de mot de passe.
+- Pourquoi :
+  - C'est le cas 8 du bloc 2 : un secret poussé une fois reste dans l'historique et dans tous les clones, même effacé au commit suivant. Retirer le fichier ne suffit pas, il faut changer le secret.
+  - Générer au premier lancement : personne n'a à inventer un mot de passe (il serait faible ou réutilisé), et deux installations n'ont jamais les mêmes secrets.
+  - `miamzy` était un mot de passe de développement, sur une base que Docker n'expose pas hors de son réseau. La règle reste la même : un secret connu de tous se remplace, il ne se cache pas. Réécrire l'historique (`git filter-repo`) casserait les clones et les tags existants sans rendre le secret à nouveau secret.
+  - Un fichier plutôt qu'une variable pour Postgres : la variable de `compose.yaml` apparaît dans `docker inspect` et dans la configuration affichée par `docker compose config`.
+  - `root` lit le fichier : le script d'entrée de l'image Postgres le relit après être passé sous l'utilisateur `postgres`, qui ne pourrait pas lire un fichier en `600`. La relecture automatique de sécurité a signalé la première version, où le fichier était lisible par tous (`644`).
+  - La preuve compare les vraies valeurs de `.env` à tout l'historique sans les afficher : on ne prouve pas l'absence d'une fuite en provoquant une fuite.
+- Ce qu'on a écarté, et pourquoi :
+  - Les `secrets:` de Docker Compose : hors Swarm, ils montent simplement le fichier de l'hôte dans le conteneur ; on retombe sur le même problème de droits.
+  - Réécrire l'historique pour effacer `miamzy` : voir plus haut.
+  - Un coffre à secrets (Vault, gestionnaire du fournisseur cloud) : la bonne réponse en production, disproportionnée pour un projet qui tourne sur un poste avec Docker.
+  - Un outil d'analyse comme gitleaks : il n'est pas installé dans le projet ; la recherche par `git log --all -p` couvre les noms et les vraies valeurs.
+- Vérification finale, avant la promotion dans `main` :
+  - GitGuardian avait levé quatre alertes sur les pull requests du bloc 2, qui n'avaient pas été relues avant la fusion. Analyse de chaque alerte :
+    - deux « mots de passe » dans `bruno/` (`azerty`, `mauvais-N`) : faux positifs, ce sont des valeurs fausses exprès, pour les tests du mot de passe trop court et de la force brute ;
+    - les jetons de la preuve de l'étape 3 : fabriqués par l'attaquant (rôle changé, `alg: none`, autre clé), refusés par l'API, c'est le sujet de la preuve ;
+    - quatre vrais jetons dans les preuves de l'étape 2, signés avec la clé de l'API : expirés depuis longtemps (15 minutes et 5 secondes), et la clé a 256 bits d'aléa, donc impossible à retrouver à partir d'eux. Un jeton signé reste un échantillon de la clé : leur signature est masquée dans les preuves et la clé de signature a été changée (`05-verification-finale.md`).
+  - Les vraies valeurs actuelles de `.env` sont absentes de tout l'historique, et aucun fichier sensible n'est suivi par git.
+  - Écarté : réécrire l'historique pour effacer ces jetons, pour la même raison que `miamzy` ; avec la clé changée, ils ne valent plus rien.
+
+## Étape 10 : Un jeton partenaire
+
+- Ce qu'on a décidé :
+  - Un jeton partenaire est une chaîne aléatoire opaque : `mzp_` suivi de 32 octets aléatoires en hexadécimal. Il est créé par l'administrateur (`POST /v1/admin/partner-tokens`, avec `name` et `restaurantId`) et rendu une seule fois, avec `Cache-Control: no-store`.
+  - La table `partner_tokens` n'en garde que l'empreinte SHA-256 (`token_hash`, unique), le restaurant, le nom du partenaire et `revoked_at`.
+  - La garde d'authentification essaie d'abord un JWT d'utilisateur, puis, pour un jeton qui commence par `mzp_`, cherche son empreinte parmi les jetons non révoqués. Le partenaire devient alors le « principal » de la requête, comme un utilisateur.
+  - Il n'a accès qu'aux routes marquées `#[AllowPartners]`, et une seule l'est : `GET /v1/restaurants/{id}/orders`, en lecture seule, pour son restaurant. Toute autre route lui répond `403`, grâce au refus par défaut de l'étape 5.
+  - Un autre restaurant donne `403`, comme le prévoit le tableau des rôles. Les utilisateurs reçoivent `403` sur cette route.
+  - Révocation : `DELETE /v1/admin/partner-tokens/{id}` remplit `revoked_at`. Le jeton reçoit `401` dès la requête suivante, et les autres jetons, même pour le même restaurant, ne changent pas.
+  - Contrat `2.6.0`. Un index (`restaurant_id`, `id`) sur `orders` sert la liste paginée d'un restaurant.
+- Pourquoi :
+  - C'est le cas 4 du bloc 2 : une clé d'API qui ouvre toute l'API est un passe-partout. Le jeton partenaire est réduit à une action (lire), sur un périmètre (un restaurant), et on peut le couper à tout moment.
+  - Opaque plutôt que JWT : un partenaire garde son jeton des mois, il faut pouvoir le révoquer, donc le chercher en base à chaque appel. Un JWT n'apporterait rien, puisque sa signature ne dispense pas de cette recherche.
+  - L'empreinte seule en base : une fuite de la base ne donne aucun jeton utilisable. SHA-256 suffit, sans bcrypt : le jeton a 256 bits d'aléa, il ne se devine pas comme un mot de passe.
+  - Le préfixe `mzp_` : il évite une requête en base pour les jetons qui ne sont pas partenaires, et il permet aux outils de détection de secrets de reconnaître un jeton qui fuit.
+  - Un attribut à part, `#[AllowPartners]`, plutôt qu'un rôle « partenaire » dans l'énumération des rôles : un partenaire n'est pas un utilisateur et ne doit jamais passer une règle écrite pour les clients ou les administrateurs.
+  - `403` pour un autre restaurant plutôt que `404` : la liste des restaurants est publique (étape 8), le refus ne révèle rien.
+- Ce qu'on a écarté, et pourquoi :
+  - Un JWT partenaire de longue durée sans table : impossible à révoquer avant son expiration.
+  - OAuth 2 complet (`client_credentials`, portées multiples) : le bon outil si les partenaires étaient nombreux, mais un serveur d'autorisation pour une portée unique serait disproportionné. La réponse indique quand même `scope: orders:read` pour le jour où il y en aurait d'autres.
+  - Une date d'expiration pour les jetons partenaires : utile, mais le sujet demande la révocation. C'est la prochaine amélioration (rotation, avec deux jetons valides pendant le changement).
+
+## Étape 11 : Des tests d'attaque automatisés
+
+- Ce qu'on a décidé :
+  - 90 tests d'attaque, marqués `#[Group('attaque')]`, rejouent chaque attaque du bloc 2 contre l'API. Ils sont dans des classes nommées d'après l'attaque (`TamperedTokenTest`, `OwnershipTest`, `RoleAccessTest`, `BruteForceTest`, `MassAssignmentTest`, `SearchRestaurantsTest`, `PartnerTokenTest`, `SecretsTest`), plus quelques tests de `AuthenticationTest` et `CourierPositionTest`.
+  - Une commande pour eux seuls : `docker compose exec app composer test:attaques`. Une commande pour tout, TP 1 compris : `composer test`. La CI lance toute la suite à chaque push.
+  - Chaque test d'attaque a été vu en échec avant le code qui le fait passer, ou, quand la protection existait déjà (étape 7), vérifié par sabotage : on remet la faille dans le code, au moins un test passe au rouge.
+  - Les réponses de refus sont aussi validées contre le contrat (`assertMatchesContract`) : un `401`, `403` ou `429` doit avoir la forme promise par `openapi.yaml`.
+  - Le README explique comment lancer l'API, lancer les tests et utiliser les comptes de démo, avec un tableau attaque, classe de test, réponse attendue.
+- Pourquoi :
+  - Une faille corrigée sans test revient au prochain changement. Le test d'attaque garde la correction en vie, et son nom dit ce qu'il protège (`test_returns_forbidden_problem_when_client_calls_admin_route`).
+  - Un groupe plutôt qu'une suite PHPUnit à part : une suite dupliquerait ces tests quand on lance tout ; le groupe les sélectionne sans les déplacer.
+  - Un test qui ne peut pas échouer ne protège rien : d'où le sabotage systématique, noté dans les preuves de chaque étape.
+- Ce qu'on a écarté, et pourquoi :
+  - Un scanner automatique (OWASP ZAP) : utile en complément, mais il ne connaît pas nos règles métier (à qui appartient une commande, qui peut livrer).
+  - Lancer la collection Bruno en CI : elle sert à la démonstration à la main ; les mêmes scénarios sont déjà couverts par PHPUnit.

@@ -1,0 +1,28 @@
+meta {
+  name: Connexion livreur1
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/tokens
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "livreur1@miamzy.example",
+    "password": "{{demoPassword}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("tokenLivreur1", res.body.accessToken);
+  }
+}
+
+assert {
+  res.status: eq 200
+}

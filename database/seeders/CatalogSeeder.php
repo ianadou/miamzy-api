@@ -15,6 +15,13 @@ final class CatalogSeeder extends Seeder
         'Fish and chips', 'Bibimbap', 'Couscous royal', 'Tiramisu', 'Fondant au chocolat',
     ];
 
+    private const array RESTAURANT_NAMES = [
+        'Pizzeria Bella Napoli', 'La Pizza de Marco', 'Pizzeria du Vieux Lyon', 'Sushi Kyo', 'Le Bouchon des Halles',
+        'Burger & Co', 'Le Comptoir Thaï', 'Tacos Loco', 'Ramen Ichiban', 'Crêperie Sainte-Anne',
+        'Le Petit Bistrot', 'Curry House', 'Falafel Street', 'Poké Bowl Bar', 'La Table Savoyarde',
+        'Fish Corner', 'Séoul Kitchen', 'Le Riad', 'Trattoria Roma', 'Le Fournil',
+    ];
+
     private const int PRICE_STEP_CENTS = 50;
 
     private const int MIN_PRICE_CENTS = 650;
@@ -27,7 +34,7 @@ final class CatalogSeeder extends Seeder
         $dishesPerRestaurant = config()->integer('miamzy.seed.dishes_per_restaurant');
 
         for ($restaurant = 0; $restaurant < $restaurantCount; $restaurant++) {
-            $restaurantId = Restaurant::query()->insertGetId(['name' => 'Chez '.fake()->unique()->firstName()]);
+            $restaurantId = Restaurant::query()->insertGetId(['name' => self::RESTAURANT_NAMES[$restaurant] ?? 'Chez '.fake()->unique()->firstName()]);
             $dishNames = self::DISH_NAMES;
             shuffle($dishNames);
 

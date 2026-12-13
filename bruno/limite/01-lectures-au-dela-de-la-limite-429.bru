@@ -7,7 +7,7 @@ meta {
 get {
   url: {{baseUrl}}/users/{{userId}}
   body: none
-  auth: none
+  auth: inherit
 }
 
 assert {
@@ -17,7 +17,7 @@ assert {
 script:pre-request {
   const limit = 120;
   for (let i = 0; i < limit; i++) {
-    await bru.sendRequest({ method: "GET", url: `${bru.getEnvVar("baseUrl")}/users/${bru.getEnvVar("userId")}` });
+    await bru.sendRequest({ method: "GET", url: `${bru.getEnvVar("baseUrl")}/users/${bru.getVar("userId")}`, headers: { Authorization: `Bearer ${bru.getVar("accessToken")}` } });
   }
 }
 

@@ -12,18 +12,21 @@ final class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
-        if (Restaurant::query()->exists()) {
-            return;
-        }
+        DB::transaction(function () {
+            if (! Restaurant::query()->exists()) {
+                fake()->seed(self::FAKER_SEED);
+                $this->call([
+                    CatalogSeeder::class,
+                    UserSeeder::class,
+                    OrderSeeder::class,
+                    PromoCodeSeeder::class,
+                    CourierSeeder::class,
+                ]);
+            }
 
-        fake()->seed(self::FAKER_SEED);
-
-        DB::transaction(fn () => $this->call([
-            CatalogSeeder::class,
-            UserSeeder::class,
-            OrderSeeder::class,
-            PromoCodeSeeder::class,
-            CourierSeeder::class,
-        ]));
+            if (! app()->isProduction()) {
+                $this->call(DemoAccountSeeder::class);
+            }
+        });
     }
 }

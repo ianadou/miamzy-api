@@ -1,0 +1,38 @@
+meta {
+  name: Connexion client 1
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/tokens
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "client1@miamzy.example",
+    "password": "{{demoPassword}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("accessToken", res.body.accessToken);
+    const claims = JSON.parse(require("atob")(res.body.accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    bru.setVar("userId", claims.sub);
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("renvoie un jeton Bearer valable 15 minutes", function () {
+    expect(res.body.tokenType).to.equal("Bearer");
+    expect(res.body.expiresIn).to.equal(900);
+    expect(res.body.accessToken.split(".")).to.have.lengthOf(3);
+  });
+}

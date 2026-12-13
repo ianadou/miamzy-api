@@ -8,14 +8,15 @@ use App\Enums\PaymentStatus;
 use App\Exceptions\OrderAlreadyPaidException;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 final class PayOrder
 {
-    public function handle(int $orderId, PaymentMethod $method): Payment
+    public function handle(int $orderId, User $payer, PaymentMethod $method): Payment
     {
-        return DB::transaction(function () use ($orderId, $method) {
-            $order = Order::query()->lockForUpdate()->findOrFail($orderId);
+        return DB::transaction(function () use ($orderId, $payer, $method) {
+            $order = Order::query()->ownedBy($payer)->lockForUpdate()->findOrFail($orderId);
 
             if ($order->status === OrderStatus::Paid) {
                 throw new OrderAlreadyPaidException;

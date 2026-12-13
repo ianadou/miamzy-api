@@ -1,0 +1,25 @@
+meta {
+  name: Partenaire : commandes de son restaurant (200)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/restaurants/{{restaurantId}}/orders
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenPartenaire}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("toutes les commandes sont de ce restaurant", function () {
+    res.body.data.forEach((order) => expect(String(order.restaurantId)).to.equal(String(bru.getEnvVar("restaurantId"))));
+  });
+}

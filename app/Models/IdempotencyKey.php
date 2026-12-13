@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['key', 'fingerprint', 'response_status', 'response_content_type', 'response_body'])]
+#[Fillable(['user_id', 'key', 'fingerprint', 'response_status', 'response_content_type', 'response_body'])]
 final class IdempotencyKey extends Model
 {
     use MassPrunable;

@@ -18,7 +18,7 @@ final class PrivateUserFieldsTest extends TestCase
     #[Group('filet')]
     public function test_hides_private_fields_when_profile_is_shown(): void
     {
-        $user = User::factory()->create();
+        $user = $this->signIn();
 
         $response = $this->getJson("/v1/users/{$user->id}");
 
@@ -28,8 +28,8 @@ final class PrivateUserFieldsTest extends TestCase
 
     public function test_hides_private_fields_when_order_is_shown(): void
     {
-        $user = User::factory()->create();
-        $order = Order::factory()->create(['user_id' => $user->id]);
+        $user = $this->signIn();
+        $order = Order::factory()->recycle($user)->create();
 
         $response = $this->getJson("/v1/orders/{$order->id}");
 
@@ -39,22 +39,21 @@ final class PrivateUserFieldsTest extends TestCase
 
     public function test_hides_private_fields_when_orders_are_listed(): void
     {
-        $user = User::factory()->create();
-        Order::factory()->create(['user_id' => $user->id]);
+        $user = $this->signIn();
+        Order::factory()->recycle($user)->create();
 
         $response = $this->getJson('/v1/orders');
 
-        $response->assertOk();
+        $response->assertOk()->assertJsonCount(1, 'data');
         $this->assertHidesPrivateFields($response, $user);
     }
 
     public function test_hides_private_fields_when_order_is_created(): void
     {
-        $user = User::factory()->create();
+        $user = $this->signIn();
         $dish = Dish::factory()->create();
 
         $response = $this->postJson('/v1/orders', [
-            'userId' => $user->id,
             'restaurantId' => $dish->restaurant_id,
             'items' => [['dishId' => $dish->id, 'quantity' => 1]],
         ]);
@@ -65,8 +64,8 @@ final class PrivateUserFieldsTest extends TestCase
 
     public function test_hides_private_fields_when_order_is_paid(): void
     {
-        $user = User::factory()->create();
-        $order = Order::factory()->create(['user_id' => $user->id, 'status' => 'pending']);
+        $user = $this->signIn();
+        $order = Order::factory()->recycle($user)->create(['status' => 'pending']);
 
         $response = $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], ['Idempotency-Key' => fake()->uuid()]);
 

@@ -6,6 +6,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.5",
+        "firebase/php-jwt": "^7.0",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0"
     },
@@ -36,6 +37,10 @@
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test"
+        ],
+        "test:attaques": [
+            "@php artisan config:clear --ansi @no_additional_args",
+            "@php artisan test --group=attaque"
         ],
         "check": [
             "@lint",

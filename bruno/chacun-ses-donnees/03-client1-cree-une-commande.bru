@@ -1,0 +1,38 @@
+meta {
+  name: Client 1 crée une commande
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/orders
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenClient1}}
+}
+
+body:json {
+  {
+    "userId": 1,
+    "restaurantId": {{restaurantId}},
+    "items": [
+      { "dishId": 1, "quantity": 1 }
+    ]
+  }
+}
+assert {
+  res.status: eq 201
+}
+
+vars:post-response {
+  orderClient1: res.body.id
+}
+
+tests {
+  test("la commande appartient au client 1, pas au userId envoyé", function () {
+    expect(String(res.body.userId)).to.equal(bru.getVar("userClient1"));
+  });
+}

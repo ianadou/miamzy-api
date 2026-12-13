@@ -1,0 +1,29 @@
+meta {
+  name: Mauvais mot de passe (401)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/tokens
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "client1@miamzy.example",
+    "password": "mauvais-mot-de-passe"
+  }
+}
+
+assert {
+  res.status: eq 401
+}
+
+tests {
+  test("même message que le compte existe ou non", function () {
+    expect(res.body.type).to.equal("https://miamzy.example/problems/invalid-credentials");
+    expect(res.body.detail).to.equal("E-mail ou mot de passe incorrect.");
+  });
+}

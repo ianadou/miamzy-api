@@ -3,7 +3,6 @@ set -e
 
 composer install --no-interaction --no-progress
 
-[ -f .env ] || cp .env.example .env
 grep -q '^APP_KEY=.' .env || php artisan key:generate --no-interaction
 
 php artisan migrate --force --no-interaction

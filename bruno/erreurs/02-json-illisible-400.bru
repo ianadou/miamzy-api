@@ -7,7 +7,7 @@ meta {
 post {
   url: {{baseUrl}}/orders
   body: text
-  auth: none
+  auth: inherit
 }
 
 headers {
@@ -15,7 +15,7 @@ headers {
 }
 
 body:text {
-  {"userId": 1,
+  {"restaurantId": 1,
 }
 
 assert {

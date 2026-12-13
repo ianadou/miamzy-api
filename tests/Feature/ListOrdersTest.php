@@ -16,9 +16,10 @@ final class ListOrdersTest extends TestCase
 
     public function test_returns_newest_orders_first_when_orders_exist(): void
     {
-        Order::factory()->create();
-        $middle = Order::factory()->create();
-        $newest = Order::factory()->create();
+        $owner = $this->signIn();
+        Order::factory()->recycle($owner)->create();
+        $middle = Order::factory()->recycle($owner)->create();
+        $newest = Order::factory()->recycle($owner)->create();
 
         $response = $this->getJson('/v1/orders?perPage=2');
 
@@ -30,7 +31,8 @@ final class ListOrdersTest extends TestCase
 
     public function test_keeps_page_size_when_following_next_link(): void
     {
-        $orders = Order::factory()->count(5)->create();
+        $owner = $this->signIn();
+        $orders = Order::factory()->recycle($owner)->count(5)->create();
         $nextLink = $this->getJson('/v1/orders?perPage=2')->json('links.next');
         $this->assertIsString($nextLink);
 
@@ -42,7 +44,8 @@ final class ListOrdersTest extends TestCase
 
     public function test_returns_no_next_link_when_last_page_is_reached(): void
     {
-        Order::factory()->create();
+        $owner = $this->signIn();
+        Order::factory()->recycle($owner)->create();
 
         $response = $this->getJson('/v1/orders?perPage=2');
 
@@ -55,6 +58,7 @@ final class ListOrdersTest extends TestCase
     #[Group('filet')]
     public function test_caps_page_size_when_per_page_exceeds_maximum(): void
     {
+        $this->signIn();
         $response = $this->getJson('/v1/orders?perPage=500');
 
         $response->assertOk()->assertJsonPath('meta.perPage', 100);
@@ -63,19 +67,21 @@ final class ListOrdersTest extends TestCase
 
     public function test_reads_only_requested_page_when_listing_orders(): void
     {
-        Order::factory()->count(5)->create();
+        $owner = $this->signIn();
+        Order::factory()->recycle($owner)->count(5)->create();
         DB::enableQueryLog();
 
         $this->getJson('/v1/orders?perPage=2');
 
-        $queries = DB::getQueryLog();
-        $this->assertCount(1, $queries);
-        $this->assertStringEndsWith('limit 3', $queries[0]['query']);
+        $orderQueries = array_values(array_filter(DB::getQueryLog(), fn (array $query) => str_contains($query['query'], '"orders"')));
+        $this->assertCount(1, $orderQueries);
+        $this->assertStringEndsWith('limit 3', $orderQueries[0]['query']);
     }
 
     #[DataProvider('invalidPageSizes')]
     public function test_returns_validation_problem_when_per_page_is_invalid(string $perPage, string $detail): void
     {
+        $this->signIn();
         $response = $this->getJson("/v1/orders?perPage={$perPage}");
 
         $response->assertUnprocessable()->assertJsonPath('errors', [
@@ -101,6 +107,7 @@ final class ListOrdersTest extends TestCase
     #[DataProvider('invalidCursors')]
     public function test_returns_validation_problem_when_cursor_is_invalid(string $cursor): void
     {
+        $this->signIn();
         $response = $this->getJson("/v1/orders?cursor={$cursor}");
 
         $response->assertUnprocessable()->assertJsonPath('errors', [

@@ -1,0 +1,25 @@
+meta {
+  name: Livreur : statut inconnu (422)
+  type: http
+  seq: 12
+}
+
+patch {
+  url: {{baseUrl}}/orders/{{orderToDeliver}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenLivreur1}}
+}
+
+body:json {
+  {
+    "status": "volee"
+  }
+}
+
+assert {
+  res.status: eq 422
+}

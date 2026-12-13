@@ -4,7 +4,6 @@ namespace App\Http\Requests;
 
 use App\Models\Dish;
 use App\Models\Restaurant;
-use App\Models\User;
 use App\Rules\RedeemablePromoCode;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -33,7 +32,6 @@ final class CreateOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'userId' => ['required', 'integer', Rule::exists(User::class, 'id')],
             'restaurantId' => ['required', 'integer', Rule::exists(Restaurant::class, 'id')],
             'items' => ['required', 'array', 'max:'.self::MAX_LINES],
             'items.*.dishId' => ['required', 'integer'],
@@ -72,9 +70,6 @@ final class CreateOrderRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'userId.required' => "L'utilisateur est obligatoire.",
-            'userId.integer' => "L'utilisateur doit être un identifiant entier.",
-            'userId.exists' => "Cet utilisateur n'existe pas.",
             'restaurantId.required' => 'Le restaurant est obligatoire.',
             'restaurantId.integer' => 'Le restaurant doit être un identifiant entier.',
             'restaurantId.exists' => "Ce restaurant n'existe pas.",
