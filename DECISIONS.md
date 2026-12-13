@@ -347,7 +347,7 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
 ## Étape 11 : Des tests d'attaque automatisés
 
 - Ce qu'on a décidé :
-  - 88 tests d'attaque, marqués `#[Group('attaque')]`, rejouent chaque attaque du bloc 2 contre l'API. Ils sont dans des classes nommées d'après l'attaque (`TamperedTokenTest`, `OwnershipTest`, `RoleAccessTest`, `BruteForceTest`, `MassAssignmentTest`, `SearchRestaurantsTest`, `PartnerTokenTest`, `SecretsTest`), plus quelques tests de `AuthenticationTest` et `CourierPositionTest`.
+  - 90 tests d'attaque, marqués `#[Group('attaque')]`, rejouent chaque attaque du bloc 2 contre l'API. Ils sont dans des classes nommées d'après l'attaque (`TamperedTokenTest`, `OwnershipTest`, `RoleAccessTest`, `BruteForceTest`, `MassAssignmentTest`, `SearchRestaurantsTest`, `PartnerTokenTest`, `SecretsTest`), plus quelques tests de `AuthenticationTest` et `CourierPositionTest`.
   - Une commande pour eux seuls : `docker compose exec app composer test:attaques`. Une commande pour tout, TP 1 compris : `composer test`. La CI lance toute la suite à chaque push.
   - Chaque test d'attaque a été vu en échec avant le code qui le fait passer, ou, quand la protection existait déjà (étape 7), vérifié par sabotage : on remet la faille dans le code, au moins un test passe au rouge.
   - Les réponses de refus sont aussi validées contre le contrat (`assertMatchesContract`) : un `401`, `403` ou `429` doit avoir la forme promise par `openapi.yaml`.
