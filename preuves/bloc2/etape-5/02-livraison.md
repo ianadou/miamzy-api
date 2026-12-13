@@ -5,7 +5,7 @@ Le client 1 crée et paie une commande, puis essaie de la marquer livrée lui-m�
 ## Le client crée et paie une commande
 
 ```console
-$ export O=$(curl -s -X POST http://localhost:8080/v1/orders -H "Authorization: Bearer $CLIENT" -H "Content-Type: application/json" -d "{\"restaurantId\":1,\"items\":[{\"dishId\":1,\"quantity\":1}]}" | jq .id) && echo "commande $O" && curl -s -X POST http://localhost:8080/v1/orders/$O/payments -H "Authorization: Bearer $CLIENT" -H "Content-Type: application/json" -H "Idempotency-Key: preuve-etape5-$O" -d "{\"method\":\"card\"}" -w "\n%{http_code}\n"; echo $O > /tmp/claude-1000/s/447804722503/scratchpad/o5
+$ export O=$(curl -s -X POST http://localhost:8080/v1/orders -H "Authorization: Bearer $CLIENT" -H "Content-Type: application/json" -d "{\"restaurantId\":1,\"items\":[{\"dishId\":1,\"quantity\":1}]}" | jq .id) && echo "commande $O" && curl -s -X POST http://localhost:8080/v1/orders/$O/payments -H "Authorization: Bearer $CLIENT" -H "Content-Type: application/json" -H "Idempotency-Key: preuve-etape5-$O" -d "{\"method\":\"card\"}" -w "\n%{http_code}\n"; echo $O > /tmp/o5
 commande 5003
 {"id":1730,"orderId":5003,"amountCents":2250,"currency":"EUR","method":"card","status":"succeeded","createdAt":"2026-12-13T22:19:37Z"}
 201
