@@ -318,3 +318,25 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Réécrire l'historique pour effacer `miamzy` : voir plus haut.
   - Un coffre à secrets (Vault, gestionnaire du fournisseur cloud) : la bonne réponse en production, disproportionnée pour un projet qui tourne sur un poste avec Docker.
   - Un outil d'analyse comme gitleaks : il n'est pas installé dans le projet ; la recherche par `git log --all -p` couvre les noms et les vraies valeurs.
+
+## Étape 10 : Un jeton partenaire
+
+- Ce qu'on a décidé :
+  - Un jeton partenaire est une chaîne aléatoire opaque : `mzp_` suivi de 32 octets aléatoires en hexadécimal. Il est créé par l'administrateur (`POST /v1/admin/partner-tokens`, avec `name` et `restaurantId`) et rendu une seule fois, avec `Cache-Control: no-store`.
+  - La table `partner_tokens` n'en garde que l'empreinte SHA-256 (`token_hash`, unique), le restaurant, le nom du partenaire et `revoked_at`.
+  - La garde d'authentification essaie d'abord un JWT d'utilisateur, puis, pour un jeton qui commence par `mzp_`, cherche son empreinte parmi les jetons non révoqués. Le partenaire devient alors le « principal » de la requête, comme un utilisateur.
+  - Il n'a accès qu'aux routes marquées `#[AllowPartners]`, et une seule l'est : `GET /v1/restaurants/{id}/orders`, en lecture seule, pour son restaurant. Toute autre route lui répond `403`, grâce au refus par défaut de l'étape 5.
+  - Un autre restaurant donne `403`, comme le prévoit le tableau des rôles. Les utilisateurs reçoivent `403` sur cette route.
+  - Révocation : `DELETE /v1/admin/partner-tokens/{id}` remplit `revoked_at`. Le jeton reçoit `401` dès la requête suivante, et les autres jetons, même pour le même restaurant, ne changent pas.
+  - Contrat `2.6.0`. Un index (`restaurant_id`, `id`) sur `orders` sert la liste paginée d'un restaurant.
+- Pourquoi :
+  - C'est le cas 9 du bloc 2 : une clé d'API qui ouvre toute l'API est un passe-partout. Le jeton partenaire est réduit à une action (lire), sur un périmètre (un restaurant), et on peut le couper à tout moment.
+  - Opaque plutôt que JWT : un partenaire garde son jeton des mois, il faut pouvoir le révoquer, donc le chercher en base à chaque appel. Un JWT n'apporterait rien, puisque sa signature ne dispense pas de cette recherche.
+  - L'empreinte seule en base : une fuite de la base ne donne aucun jeton utilisable. SHA-256 suffit, sans bcrypt : le jeton a 256 bits d'aléa, il ne se devine pas comme un mot de passe.
+  - Le préfixe `mzp_` : il évite une requête en base pour les jetons qui ne sont pas partenaires, et il permet aux outils de détection de secrets de reconnaître un jeton qui fuit.
+  - Un attribut à part, `#[AllowPartners]`, plutôt qu'un rôle « partenaire » dans l'énumération des rôles : un partenaire n'est pas un utilisateur et ne doit jamais passer une règle écrite pour les clients ou les administrateurs.
+  - `403` pour un autre restaurant plutôt que `404` : la liste des restaurants est publique (étape 8), le refus ne révèle rien.
+- Ce qu'on a écarté, et pourquoi :
+  - Un JWT partenaire de longue durée sans table : impossible à révoquer avant son expiration.
+  - OAuth 2 complet (`client_credentials`, portées multiples) : le bon outil si les partenaires étaient nombreux, mais un serveur d'autorisation pour une portée unique serait disproportionné. La réponse indique quand même `scope: orders:read` pour le jour où il y en aurait d'autres.
+  - Une date d'expiration pour les jetons partenaires : utile, mais le sujet demande la révocation. C'est la prochaine amélioration (rotation, avec deux jetons valides pendant le changement).

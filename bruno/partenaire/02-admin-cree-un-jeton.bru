@@ -1,0 +1,33 @@
+meta {
+  name: Admin : crée un jeton pour le restaurant
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/admin/partner-tokens
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAdmin}}
+}
+
+body:json {
+  {
+    "name": "Caisse du restaurant",
+    "restaurantId": {{restaurantId}}
+  }
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("tokenPartenaire", res.body.token);
+    bru.setVar("partnerTokenId", res.body.id);
+  }
+}
+
+assert {
+  res.status: eq 201
+}

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\OrderStatus;
+use App\Http\Attributes\AllowPartners;
 use App\Http\Attributes\AllowRoles;
 use App\Http\Attributes\PublicEndpoint;
 use App\Models\Courier;
@@ -181,7 +182,7 @@ final class RoleAccessTest extends TestCase
     {
         $undeclared = collect(Route::getRoutes()->getRoutes())
             ->filter(fn (RoutingRoute $route) => str_starts_with($route->uri(), 'v1/'))
-            ->reject(fn (RoutingRoute $route) => PublicEndpoint::covers($route) || AllowRoles::on($route) !== null)
+            ->reject(fn (RoutingRoute $route) => PublicEndpoint::covers($route) || AllowRoles::on($route) !== null || AllowPartners::on($route))
             ->map(fn (RoutingRoute $route) => implode('|', $route->methods()).' '.$route->uri())
             ->values()
             ->all();

@@ -1,0 +1,19 @@
+meta {
+  name: Admin : révoque le jeton
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/admin/partner-tokens/{{partnerTokenId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAdmin}}
+}
+
+assert {
+  res.status: eq 204
+}

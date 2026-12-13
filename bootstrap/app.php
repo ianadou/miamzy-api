@@ -5,6 +5,7 @@ use App\Exceptions\InvalidCredentialsException;
 use App\Exceptions\NotOwnCourierException;
 use App\Exceptions\OrderAlreadyPaidException;
 use App\Exceptions\OrderNotDeliverableException;
+use App\Exceptions\RestaurantNotCoveredException;
 use App\Http\Middleware\AuthorizeRole;
 use App\Http\Middleware\RejectMalformedJson;
 use App\Http\Middleware\RequireAuthentication;
@@ -32,6 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->map(InvalidCredentialsException::class, fn (InvalidCredentialsException $exception) => new ProblemException(ProblemType::InvalidCredentials, $exception->getMessage(), ['WWW-Authenticate' => 'Bearer']));
         $exceptions->map(OrderNotDeliverableException::class, fn (OrderNotDeliverableException $exception) => new ProblemException(ProblemType::Conflict, $exception->getMessage()));
         $exceptions->map(NotOwnCourierException::class, fn (NotOwnCourierException $exception) => new ProblemException(ProblemType::Forbidden, $exception->getMessage()));
+        $exceptions->map(RestaurantNotCoveredException::class, fn (RestaurantNotCoveredException $exception) => new ProblemException(ProblemType::Forbidden, $exception->getMessage()));
         $exceptions->map(OrderAlreadyPaidException::class, fn (OrderAlreadyPaidException $exception) => new ProblemException(ProblemType::Conflict, $exception->getMessage()));
         $exceptions->map(ThrottleRequestsException::class, fn (ThrottleRequestsException $exception) => new ProblemException(
             ProblemType::TooManyRequests,

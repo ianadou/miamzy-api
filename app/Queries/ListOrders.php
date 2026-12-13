@@ -2,7 +2,9 @@
 
 namespace App\Queries;
 
+use App\Exceptions\RestaurantNotCoveredException;
 use App\Models\Order;
+use App\Models\PartnerToken;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,6 +28,18 @@ final class ListOrders
     public function all(int $perPage, ?Cursor $cursor): CursorPaginator
     {
         return $this->page(Order::query(), $perPage, $cursor);
+    }
+
+    /**
+     * @return CursorPaginator<int, Order>
+     */
+    public function ofRestaurant(PartnerToken $partner, int $restaurantId, int $perPage, ?Cursor $cursor): CursorPaginator
+    {
+        if ($partner->restaurant_id !== $restaurantId) {
+            throw new RestaurantNotCoveredException;
+        }
+
+        return $this->page(Order::query()->where('restaurant_id', $restaurantId), $perPage, $cursor);
     }
 
     /**

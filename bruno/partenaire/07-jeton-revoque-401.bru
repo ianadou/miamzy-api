@@ -1,0 +1,19 @@
+meta {
+  name: Jeton révoqué (401)
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/restaurants/{{restaurantId}}/orders
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenPartenaire}}
+}
+
+assert {
+  res.status: eq 401
+}

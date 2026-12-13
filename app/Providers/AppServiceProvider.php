@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Auth\JsonWebTokens;
+use App\Auth\PartnerTokens;
 use App\Auth\UserTokens;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -22,7 +23,7 @@ class AppServiceProvider extends ServiceProvider
         Auth::viaRequest('jwt', function (Request $request) {
             $token = $request->bearerToken();
 
-            return $token === null ? null : app(UserTokens::class)->user($token);
+            return $token === null ? null : app(UserTokens::class)->user($token) ?? app(PartnerTokens::class)->find($token);
         });
 
         RateLimiter::for('api', function (Request $request) {

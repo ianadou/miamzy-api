@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: API Miamzy
-  version: 2.5.0
+  version: 2.6.0
   description: |
     API de commande de repas Miamzy.
 
@@ -315,6 +315,109 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /restaurants/{restaurantId}/orders:
+    get:
+      summary: Lister les commandes d'un restaurant (jeton partenaire)
+      description: |
+        Réservé aux jetons partenaires (`mzp_...`), en lecture seule : les commandes du restaurant du jeton,
+        même pagination que `GET /orders`. Un autre restaurant donne `403` ; un jeton révoqué donne `401`.
+        Les jetons des utilisateurs (client, livreur, administrateur) reçoivent `403`.
+      operationId: listRestaurantOrders
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: cursor
+          in: query
+          description: Curseur opaque renvoyé par la page précédente (`meta.nextCursor`).
+          schema:
+            type: string
+        - name: perPage
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 20
+      responses:
+        '200':
+          description: Une page de commandes du restaurant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/partner-tokens:
+    post:
+      summary: Créer un jeton partenaire (administrateur)
+      description: |
+        Le jeton (`token`) n'est renvoyé qu'une fois : seule son empreinte SHA-256 est enregistrée.
+        Il donne la lecture des commandes d'un seul restaurant (`scope: orders:read`), jusqu'à sa révocation.
+      operationId: createPartnerToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePartnerTokenRequest'
+      responses:
+        '201':
+          description: Jeton créé, affiché une seule fois.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/partner-tokens/{partnerTokenId}:
+    delete:
+      summary: Révoquer un jeton partenaire (administrateur)
+      description: Le jeton révoqué reçoit `401` dès la requête suivante ; les autres jetons ne changent pas.
+      operationId: revokePartnerToken
+      parameters:
+        - name: partnerTokenId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '204':
+          description: Jeton révoqué.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /tokens:
     post:
       summary: Se connecter et obtenir un jeton d'accès
@@ -529,7 +632,9 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: JWT
+      description: |
+        Jeton d'utilisateur (JWT obtenu par `POST /tokens`, 15 minutes)
+        ou jeton partenaire (`mzp_...`, créé par un administrateur, valable jusqu'à sa révocation).
 
   parameters:
     OrderId:
@@ -625,6 +730,43 @@ components:
         name:
           type: string
           example: Pizzeria Bella Napoli
+
+    CreatePartnerTokenRequest:
+      type: object
+      required: [name, restaurantId]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          example: Caisse de la Pizzeria Bella Napoli
+        restaurantId:
+          type: integer
+          example: 1
+
+    PartnerToken:
+      type: object
+      required: [id, name, restaurantId, scope, token, createdAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Caisse de la Pizzeria Bella Napoli
+        restaurantId:
+          type: integer
+          example: 1
+        scope:
+          type: string
+          enum: [orders:read]
+        token:
+          type: string
+          description: "À conserver : il ne sera plus jamais affiché."
+          example: mzp_3f9a...
+        createdAt:
+          type: string
+          format: date-time
 
     UpdateUserProfileRequest:
       type: object
