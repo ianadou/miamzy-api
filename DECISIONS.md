@@ -256,3 +256,24 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Un blocage définitif qui demande un administrateur : déni de service trop facile.
   - Un CAPTCHA après quelques échecs : hors du périmètre d'une API sans interface.
   - Limite connue : des requêtes parallèles parties avant le 5e échec peuvent encore être vérifiées ; la limite d'écriture par IP et le coût de bcrypt bornent ce surplus à quelques essais.
+
+## Étape 7 : Seuls les champs autorisés
+
+- Ce qu'on a décidé :
+  - Chaque route d'écriture a une `FormRequest` qui nomme les champs acceptés. Les actions lisent ces champs un par un et les affectent un par un (`$user->name = $name`). Jamais de `create($request->all())` ni de `fill($request->all())`.
+  - Les champs non prévus sont ignorés en silence. Les champs prévus mais invalides donnent `422` avec le champ fautif dans `errors`.
+  - `PATCH /v1/users/{id}` modifie son propre profil. Il ne lit que `name`, obligatoire, 100 caractères au plus ; `role`, `email` et `password` envoyés sont ignorés. Le profil d'un autre donne `404`, comme en lecture (étape 4).
+  - Contrat `2.4.0`.
+  - Ce que le TP 1 faisait déjà, maintenant couvert par des tests d'attaque :
+    - prix lu dans la carte en base, jamais dans le corps ;
+    - quantité entre 1 et 50 ;
+    - statut d'une nouvelle commande toujours `pending` ;
+    - statut d'un `PATCH` limité à `delivered` (étape 5).
+- Pourquoi :
+  - C'est le cas 5 du bloc 2 (affectation de masse) : `update($request->all())` laisse le client écrire n'importe quelle colonne, `role` compris. On passe ainsi de client à administrateur avec une seule requête.
+  - Ignorer plutôt que refuser les champs inconnus : un client à jour avec une future version du contrat ne casse pas, et l'attaquant n'apprend rien sur les colonnes qui existent.
+  - Les modèles gardent aussi une liste `#[Fillable]` : si quelqu'un écrit un jour `fill($request->all())`, `role` n'y figure pas. C'est une deuxième barrière, pas la première.
+  - Un test qui passe dès son écriture ne prouve rien : les quatre protections déjà en place ont été vérifiées par sabotage (corps copié dans le modèle, prix lu dans le corps, minimum de quantité retiré, statut libre), et chaque sabotage fait passer un test au rouge.
+- Ce qu'on a écarté, et pourquoi :
+  - Répondre `422` à tout champ inconnu (`additionalProperties: false` côté requête) : plus strict, mais le contrat devient cassant pour les clients. L'important est que le serveur ne lise pas ces champs.
+  - Une route de changement de rôle pour l'administrateur : le sujet ne la demande pas, et la seule façon de devenir livreur ou administrateur reste les comptes de démo.
