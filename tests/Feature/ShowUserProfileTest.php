@@ -19,6 +19,7 @@ final class ShowUserProfileTest extends TestCase
         $response->assertOk()->assertExactJson([
             'id' => $user->id,
             'displayName' => 'Camille D.',
+            'role' => 'client',
             'memberSince' => '2025-03-01T08:30:00Z',
         ]);
         $this->assertMatchesContract($response->baseResponse, 'get', '/users/{userId}');

@@ -24,6 +24,22 @@ Au premier lancement, la commande crée `.env` depuis `.env.example`, migre la b
 
 Les ports se changent avec `APP_PORT` et `DOCS_PORT`. Sous Linux, si votre utilisateur n'a pas l'UID 1000, lancez avec `HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up --wait`.
 
+## Comptes de démo
+
+Créés à chaque démarrage, avec le même mot de passe, tiré au hasard dans `.env` au premier lancement :
+
+```bash
+grep MIAMZY_DEMO_PASSWORD .env
+```
+
+| Rôle | E-mail |
+|---|---|
+| client | `client1@miamzy.example`, `client2@miamzy.example` |
+| livreur | `livreur1@miamzy.example` (livreur 1), `livreur2@miamzy.example` (livreur 2) |
+| admin | `admin@miamzy.example` |
+
+Un nouveau compte client se crée avec `POST /v1/users` ; aucune route ne crée de livreur ni d'administrateur.
+
 Pour essayer à la main : collection [Bruno](https://www.usebruno.com/) dans [`bruno/`](bruno/), environnement `local`.
 
 Démo de l'étape 9, deux livreurs simulés : `scripts/demo-livreurs.sh` (sur une autre adresse : `MIAMZY_API_URL=http://hôte:port/v1 scripts/demo-livreurs.sh`).

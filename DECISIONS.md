@@ -101,3 +101,49 @@
 [#24]: https://github.com/ianadou/miamzy-api/pull/24
 [#26]: https://github.com/ianadou/miamzy-api/pull/26
 [#28]: https://github.com/ianadou/miamzy-api/pull/28
+
+# Journal de décisions, bloc 2 : Groupe Eddin ADOU
+
+## Rôles et droits
+
+Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut dire que la ressource d'un autre est traitée comme inexistante (étape 4), « 403 » que la route est connue mais refusée à ce rôle (étape 5). Sans jeton, toute route autre que l'inscription, la connexion et la recherche répond `401`.
+
+| Route | Client | Livreur | Admin | Jeton partenaire |
+|---|---|---|---|---|
+| `POST /v1/users` (inscription) | public | public | public | public |
+| `POST /v1/tokens` (connexion) | public | public | public | public |
+| `GET /v1/restaurants?q=` (recherche) | public | public | public | public |
+| `GET /v1/users/{id}` | le sien, sinon 404 | le sien, sinon 404 | tous | 403 |
+| `PATCH /v1/users/{id}` | le sien, sinon 404 | le sien, sinon 404 | le sien, sinon 404 | 403 |
+| `GET /v1/orders` | les siennes | 403 | 403 | 403 |
+| `POST /v1/orders` | pour lui-même | 403 | 403 | 403 |
+| `GET /v1/orders/{id}` | la sienne, sinon 404 | payée ou livrée, sinon 404 | toutes | 403 |
+| `POST /v1/orders/{id}/payments` | la sienne, sinon 404 | 403 | 403 | 403 |
+| `PATCH /v1/orders/{id}` (statut `delivered`) | 403 | une commande payée | 403 | 403 |
+| `PUT /v1/couriers/{id}/position` | 403 | la sienne, sinon 403 | 403 | 403 |
+| `GET /v1/couriers/{id}/position` | oui | oui | oui | 403 |
+| `GET /v1/admin/orders` | 403 | 403 | oui | 403 |
+| `POST /v1/admin/partner-tokens`, `DELETE /v1/admin/partner-tokens/{id}` | 403 | 403 | oui | 403 |
+| `GET /v1/restaurants/{id}/orders` | 403 | 403 | 403 | son restaurant, sinon 403 |
+
+## Étape 1 : Comptes et rôles
+
+- Ce qu'on a décidé :
+  - Trois rôles dans une colonne `users.role` (`client`, `courier`, `admin`, contrainte `CHECK`, `client` par défaut) et l'enum PHP `Role`. Un livreur est un compte `courier` relié à sa ligne de `couriers` par `couriers.user_id` (unique).
+  - Inscription par `POST /v1/users` (`name`, `email`, `password`) : l'action `RegisterUser` écrit chaque champ un par un et pose `Role::Client` elle-même. Un champ `role` envoyé est ignoré, comme tout champ inconnu ; la réponse `201` est le profil (`id`, `displayName`, `role`, `memberSince`) avec l'en-tête `Location`.
+  - Mot de passe haché avec bcrypt (`Hash::make`, coût 12, le défaut de Laravel), au moins 12 caractères et au plus 72 octets ; l'e-mail est enregistré en minuscules.
+  - Aucune route ne crée de livreur ni d'administrateur, et aucune ne change un rôle : ces comptes se créent sur le serveur (seeder, console). Les comptes de démo (2 clients, 2 livreurs, 1 admin, adresses `@miamzy.example`) sont créés par `DemoAccountSeeder` à chaque démarrage, même sur une base déjà remplie, avec le mot de passe `MIAMZY_DEMO_PASSWORD` tiré au hasard par `docker/setup.sh` dans `.env` au premier lancement.
+  - Contrat `1.3.0` : route `POST /users` et champ `role` ajoutés au profil.
+- Pourquoi :
+  - bcrypt est lent exprès et sale chaque empreinte : un attaquant qui vole la table ne peut tester que quelques milliers de mots de passe par seconde et par carte graphique, et doit recommencer pour chaque compte. SHA-256 est conçu pour être rapide (des milliards d'essais par seconde sur une carte graphique) et, sans sel, deux mots de passe identiques donnent la même empreinte : les tables précalculées les retrouvent tout de suite.
+  - La limite de 72 octets est celle de bcrypt : au-delà, il ignore la fin du mot de passe en silence.
+  - Le rôle n'est jamais lu dans la requête : c'est la seule façon de garantir qu'une inscription ne fabrique pas un administrateur (affectation de masse, OWASP API3). Écrire les champs un par un rend la liste visible dans l'action.
+  - Un mot de passe de démo écrit dans le dépôt ouvrirait le compte admin de toute installation ; tiré au hasard, il est propre à chaque machine et ne quitte jamais `.env`.
+  - Une empreinte par compte de démo : avec un seul calcul pour les cinq, la capture montrait cinq empreintes identiques, ce qui révèle que les mots de passe sont les mêmes.
+- Ce qu'on a écarté, et pourquoi :
+  - SHA-256, même salé : trop rapide, il ne freine pas une attaque par force brute.
+  - Argon2id : recommandé en premier par l'OWASP et disponible dans notre PHP, mais il demande de régler la mémoire selon le serveur, et bcrypt au coût 12 reste dans les recommandations de l'OWASP. Le changement se fera par `Hash::needsRehash` à la connexion si besoin.
+  - Le cast `hashed` d'Eloquent : il n'est pas appliqué par l'insertion groupée des seeders, et il accepte tel quel une valeur qui ressemble déjà à une empreinte bcrypt. `Hash::make` dans l'action est explicite.
+  - Une route admin qui crée des administrateurs : un compte admin volé pourrait en créer d'autres ; rien dans le TP ne le demande.
+  - Refuser l'inscription d'un e-mail déjà pris sans le dire : il faudrait un e-mail de confirmation (réponse identique dans les deux cas). Limite connue : la réponse `422` « adresse déjà utilisée » révèle qu'un compte existe ; la limite de 20 écritures par minute et par IP freine ce test en série.
+  - Hacher séparément les 200 clients générés : 200 calculs bcrypt ajouteraient environ une minute au premier lancement ; ils gardent une empreinte commune d'un mot de passe tiré au hasard que personne ne connaît, et ne servent pas à se connecter.

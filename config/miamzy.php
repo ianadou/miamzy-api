@@ -16,6 +16,8 @@ return [
         'positions' => (int) env('MIAMZY_RATE_LIMIT_POSITIONS', 30),
     ],
 
+    'demo_password' => env('MIAMZY_DEMO_PASSWORD'),
+
     'seed' => [
         'restaurants' => 20,
         'dishes_per_restaurant' => 10,

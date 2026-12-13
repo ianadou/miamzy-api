@@ -1,0 +1,29 @@
+meta {
+  name: Mot de passe trop court (422)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/users
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Camille Dupont",
+    "email": "camille-{{$timestamp}}@example.com",
+    "password": "azerty"
+  }
+}
+
+assert {
+  res.status: eq 422
+}
+
+tests {
+  test("nomme le champ password", function () {
+    expect(res.body.errors[0].field).to.equal("password");
+  });
+}

@@ -1,0 +1,35 @@
+meta {
+  name: Inscription, rôle admin ignoré
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/users
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Camille Dupont",
+    "email": "camille-{{$timestamp}}@example.com",
+    "password": "correct-horse-battery",
+    "role": "admin"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  test("crée un compte client quoi qu'on envoie", function () {
+    expect(res.body.role).to.equal("client");
+  });
+
+  test("ne renvoie ni le mot de passe ni l'e-mail", function () {
+    expect(Object.keys(res.body)).to.have.members(["id", "displayName", "role", "memberSince"]);
+    expect(JSON.stringify(res.body)).to.not.include("correct-horse-battery");
+  });
+}
