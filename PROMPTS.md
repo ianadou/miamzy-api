@@ -116,3 +116,40 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien à corriger sur cette étape : j'ai validé le `PUT` sur la position courante, la dernière position seule gardée 2 minutes, et la limite de 30 positions par minute comptée par livreur.
+
+# Bloc 2 : sécuriser l'API
+
+## Cadre du bloc 2
+
+**Ce que j'ai demandé à l'IA :** réaliser les étapes du bloc 2 en autonomie, avec plusieurs agents si utile, de façon sécurisée et propre : mêmes règles que le TP 1 (TDD, sabotage de chaque test, contrat OpenAPI à jour, une branche par étape, CI verte avant chaque fusion), décisions prises dans la continuité de mes choix du TP 1 et écrites dans DECISIONS.md, commits et fusions à mon nom.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Les premiers commits portaient une ligne `Co-Authored-By` de l'IA, et GitHub l'affichait comme contributrice : je lui ai demandé de la retirer, les commits sont à mon seul nom. L'usage de l'IA est décrit ici, comme le demande le TP.
+
+## Réponses du bloc 2 (partie 1)
+
+**Ce que j'ai demandé à l'IA :** rédiger REPONSES-BLOC2.md comme j'avais rédigé REPONSES.md pour le premier exercice.
+
+**Ce qu'elle a bien fait :** elle a vérifié les requêtes SQL du cas 7 au lieu de répondre de mémoire : avec `%' OR '1'='1`, c'est `LIKE '%%'` qui renvoie toute la table, `'1'='1%'` étant faux.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Première version en listes à puces, alors que mon fichier de la partie 1 est en tableaux : refaite.
+- Deuxième version en tableaux, mais avec des lignes en double et des réponses trop longues : je lui ai remontré mon fichier. La version finale suit la même construction : les trois questions communes (problème, attaquant, règle), puis les questions du cas, des réponses courtes.
+
+## Étape 1: Comptes et rôles
+
+**Ce que j'ai demandé à l'IA :** les rôles client, livreur et administrateur, une inscription qui crée toujours un client, des mots de passe hachés et jamais renvoyés, et les comptes de démo.
+
+**Ce qu'elle a bien fait :** la capture de la table a montré que les cinq comptes de démo avaient la même empreinte (un seul calcul bcrypt pour tous, ce qui révèle des mots de passe identiques) : elle l'a vu et corrigé avant le commit. Le mot de passe de démo est tiré au hasard au premier lancement au lieu d'être écrit dans le dépôt. Chaque test a été vu en échec, puis vérifié par sabotage (SHA-256 à la place de bcrypt, rôle lu dans la requête).
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur le code de cette étape.
+
+## Étape 2: Une connexion qui rend un jeton
+
+**Ce que j'ai demandé à l'IA :** une connexion qui rend un jeton signé de 15 minutes au plus, la même erreur que le compte existe ou non, et toutes les routes du TP 1 fermées sans jeton.
+
+**Ce qu'elle a bien fait :** elle a lu le code de Laravel avant d'écrire le middleware et vu que la garde garde l'utilisateur d'une requête à l'autre dans les tests : un test changeait de jeton et restait connecté avec le premier. Elle a écrit ce test, puis la correction. Elle a aussi plafonné la durée de vie dans le code et égalisé le temps de réponse pour un e-mail inconnu. Sa première capture du jeton expiré était fausse (variable non exportée, ligne absente de mon `.env`) : elle l'a repérée et refaite. Elle a ensuite fait relire les étapes 1 et 2 par un second agent, sans lui donner ses conclusions : il a trouvé que 30 requêtes sans jeton bloquaient un livreur (la limite par livreur passait avant l'authentification), corrigé avec un test avant la fusion.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur le code de cette étape.

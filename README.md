@@ -26,7 +26,7 @@ Les ports se changent avec `APP_PORT` et `DOCS_PORT`. Sous Linux, si votre utili
 
 ## Comptes de démo
 
-Créés à chaque démarrage, avec le même mot de passe, tiré au hasard dans `.env` au premier lancement :
+Créés à chaque démarrage (jamais en production), avec le même mot de passe, tiré au hasard dans `.env` au premier lancement :
 
 ```bash
 grep MIAMZY_DEMO_PASSWORD .env
@@ -40,7 +40,16 @@ grep MIAMZY_DEMO_PASSWORD .env
 
 Un nouveau compte client se crée avec `POST /v1/users` ; aucune route ne crée de livreur ni d'administrateur.
 
-Pour essayer à la main : collection [Bruno](https://www.usebruno.com/) dans [`bruno/`](bruno/), environnement `local`.
+Toutes les routes, sauf l'inscription et la connexion, demandent un jeton. Pour en obtenir un (valable 15 minutes) :
+
+```bash
+PW=$(sed -n 's/^MIAMZY_DEMO_PASSWORD=//p' .env)
+TOKEN=$(curl -s -X POST http://localhost:8080/v1/tokens -H 'Content-Type: application/json' \
+  -d "{\"email\":\"client1@miamzy.example\",\"password\":\"$PW\"}" | jq -r .accessToken)
+curl -s http://localhost:8080/v1/orders -H "Authorization: Bearer $TOKEN"
+```
+
+Pour essayer à la main : collection [Bruno](https://www.usebruno.com/) dans [`bruno/`](bruno/), environnement `local` : renseigner `demoPassword` (variable secrète), lancer une requête du dossier `connexion`, et le jeton reçu sert à toutes les autres.
 
 Démo de l'étape 9, deux livreurs simulés : `scripts/demo-livreurs.sh` (sur une autre adresse : `MIAMZY_API_URL=http://hôte:port/v1 scripts/demo-livreurs.sh`).
 

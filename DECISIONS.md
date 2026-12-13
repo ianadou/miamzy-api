@@ -147,3 +147,34 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Une route admin qui crée des administrateurs : un compte admin volé pourrait en créer d'autres ; rien dans le TP ne le demande.
   - Refuser l'inscription d'un e-mail déjà pris sans le dire : il faudrait un e-mail de confirmation (réponse identique dans les deux cas). Limite connue : la réponse `422` « adresse déjà utilisée » révèle qu'un compte existe ; la limite de 20 écritures par minute et par IP freine ce test en série.
   - Hacher séparément les 200 clients générés : 200 calculs bcrypt ajouteraient environ une minute au premier lancement ; ils gardent une empreinte commune d'un mot de passe tiré au hasard que personne ne connaît, et ne servent pas à se connecter.
+
+## Étape 2 : Une connexion qui rend un jeton
+
+- Ce qu'on a décidé :
+  - `POST /v1/tokens` (`email`, `password`) renvoie `200` et `{ accessToken, tokenType: "Bearer", expiresIn }`. Le jeton est un JWT signé en HS256 par `firebase/php-jwt` (`JsonWebTokens`), avec `iss`, `aud`, `iat`, `exp`, `sub` (identifiant de l'utilisateur) et `role`.
+  - Durée de vie : `MIAMZY_JWT_TTL_SECONDS` (900 par défaut), plafonnée à 900 secondes dans le code (`UserTokens::MAX_TTL_SECONDS`) : la configuration peut raccourcir la durée, jamais l'allonger. À l'expiration, le client reçoit `401` et se reconnecte : pas de jeton de rafraîchissement.
+  - Mauvais mot de passe et e-mail inconnu donnent la même réponse : `401` `invalid-credentials`, « E-mail ou mot de passe incorrect. », même en-tête `WWW-Authenticate`. Pour un e-mail inconnu, l'action vérifie quand même le mot de passe contre une empreinte bcrypt fixe de même coût, pour que le temps de réponse ne trahisse pas le compte.
+  - Toutes les routes sont fermées par défaut : le middleware `RequireAuthentication`, ajouté au groupe `api`, refuse toute requête sans jeton valide (`401` `unauthenticated`, `WWW-Authenticate: Bearer`, ou `Bearer error="invalid_token"` pour un jeton refusé, selon la RFC 6750). Seuls les contrôleurs marqués de l'attribut `#[PublicEndpoint]` (inscription et connexion) y échappent.
+  - Le serveur relit l'utilisateur en base à chaque requête (garde `jwt` de Laravel par `Auth::viaRequest`) : un compte supprimé perd l'accès tout de suite, et c'est le rôle en base qui fait foi, pas celui du jeton. Le middleware oublie l'utilisateur de la requête précédente (`Auth::forgetGuards()`) : sans cela, un test qui change de jeton gardait le premier utilisateur.
+  - La clé `JWT_SECRET` (64 caractères hexadécimaux, 256 bits) est tirée au hasard dans `.env` par `docker/setup.sh` ; sous 32 caractères, l'API refuse de signer ou de vérifier.
+  - Contrat `2.0.0` : schéma `bearerAuth` appliqué à toutes les routes sauf `POST /tokens` et `POST /users`, réponse `401` ajoutée partout.
+- Pourquoi :
+  - Le contenu d'un JWT est lisible par quiconque le détient (il est seulement encodé en base64) : on n'y met que ce qui sert à reconnaître l'utilisateur, jamais l'e-mail, le nom, le téléphone ni bien sûr le mot de passe ou son empreinte.
+  - HS256 : un seul programme signe et vérifie les jetons, une clé partagée suffit ; la bibliothèque impose l'algorithme attendu (`new Key($secret, 'HS256')`), ce qui ferme `alg: none` et la confusion d'algorithmes.
+  - 15 minutes limitent la durée d'utilisation d'un jeton volé, puisqu'un JWT ne se révoque pas.
+  - Un `401` identique empêche l'énumération des comptes (cas 2 du bloc 2).
+  - Fermer par défaut : une route ajoutée demain est protégée sans y penser ; il faut un geste visible (`#[PublicEndpoint]`) pour l'ouvrir.
+  - L'authentification passe après le compteur de requêtes : un client qui dépasse la limite est refusé avant toute lecture en base (le test de l'étape 6 du TP 1 reste vrai).
+  - Rendre l'authentification obligatoire casse tous les clients existants : c'est un changement majeur du contrat (semver), d'où `2.0.0`.
+- Ce qu'on a écarté, et pourquoi :
+  - RS256 (clé privée et clé publique) : utile quand d'autres services vérifient nos jetons sans pouvoir en signer ; ici l'API est seule.
+  - Laravel Sanctum : ses jetons sont des chaînes opaques stockées en base, pas des JWT ; le TP demande un jeton signé qu'on peut décoder et modifier à la main (étape 3).
+  - Faire confiance au `role` du jeton sans relire la base : un rôle retiré resterait valable jusqu'à 15 minutes. Coût de la relecture : une requête par clé primaire à chaque appel ; la lecture de la position d'un livreur (étape 9 du TP 1) ne touche plus seulement Redis, son test vérifie maintenant qu'elle ne lit pas la table `couriers`.
+  - Jeton de rafraîchissement : il faudrait le stocker, le révoquer et le faire tourner ; hors du périmètre, le client se reconnecte.
+  - Passer en `/v2` : aucune appli n'est déployée avec la v1, et le TP demande que les routes du TP 1 répondent `401`. Le préfixe reste `/v1`, la version du contrat signale la rupture.
+  - Un message différent pour un jeton absent et un jeton refusé ? Gardé, car il n'apprend rien à un attaquant (il sait s'il a envoyé un jeton) et aide le client à savoir s'il doit se reconnecter.
+- Après relecture de sécurité (agent indépendant) :
+  - La limite par livreur de l'étape 9 du TP 1 passe avant l'authentification et ne comptait que `courierId` : 30 requêtes sans jeton bloquaient le vrai livreur. Elle compte maintenant chaque envoyeur : `courierId` plus le `sub` d'un jeton dont la signature est vérifiée (sans lire la base, le refus reste sans requête SQL), sinon l'adresse IP. Test et preuve ajoutés.
+  - Les comptes de démo, admin compris, partagent un mot de passe et étaient recréés à chaque démarrage : ils ne sont plus créés en production (`app()->isProduction()`).
+  - Les paramètres `$password` des actions portent `#[\SensitiveParameter]` : un mot de passe n'apparaît jamais dans la trace d'une exception journalisée.
+  - Limites connues, gardées : le `422` « adresse déjà utilisée » de l'inscription révèle qu'un compte existe (voir étape 1) ; deux inscriptions simultanées avec la même adresse donnent une `500` à l'une d'elles (l'index unique tranche) ; `404`, `405` et `OPTIONS` répondent sans jeton, car le routeur de Laravel tranche avant les middlewares (le contrat est public de toute façon).

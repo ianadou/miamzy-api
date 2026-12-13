@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CreateAccessTokenController;
 use App\Http\Controllers\CreateOrderController;
 use App\Http\Controllers\ListOrdersController;
 use App\Http\Controllers\PayOrderController;
@@ -15,6 +16,7 @@ Route::get('orders', ListOrdersController::class);
 Route::post('orders', CreateOrderController::class);
 Route::get('orders/{orderId}', ShowOrderController::class)->whereNumber('orderId')->name('orders.show');
 Route::post('orders/{orderId}/payments', PayOrderController::class)->whereNumber('orderId')->middleware(EnsureIdempotency::class);
+Route::post('tokens', CreateAccessTokenController::class);
 Route::post('users', RegisterUserController::class);
 Route::get('users/{userId}', ShowUserProfileController::class)->whereNumber('userId')->name('users.show');
 Route::put('couriers/{courierId}/position', UpdateCourierPositionController::class)->whereNumber('courierId')->withoutMiddleware('throttle:api')->middleware('throttle:positions');

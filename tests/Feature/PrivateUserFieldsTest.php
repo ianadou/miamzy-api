@@ -18,6 +18,7 @@ final class PrivateUserFieldsTest extends TestCase
     #[Group('filet')]
     public function test_hides_private_fields_when_profile_is_shown(): void
     {
+        $this->signIn();
         $user = User::factory()->create();
 
         $response = $this->getJson("/v1/users/{$user->id}");
@@ -28,6 +29,7 @@ final class PrivateUserFieldsTest extends TestCase
 
     public function test_hides_private_fields_when_order_is_shown(): void
     {
+        $this->signIn();
         $user = User::factory()->create();
         $order = Order::factory()->create(['user_id' => $user->id]);
 
@@ -39,6 +41,7 @@ final class PrivateUserFieldsTest extends TestCase
 
     public function test_hides_private_fields_when_orders_are_listed(): void
     {
+        $this->signIn();
         $user = User::factory()->create();
         Order::factory()->create(['user_id' => $user->id]);
 
@@ -50,6 +53,7 @@ final class PrivateUserFieldsTest extends TestCase
 
     public function test_hides_private_fields_when_order_is_created(): void
     {
+        $this->signIn();
         $user = User::factory()->create();
         $dish = Dish::factory()->create();
 
@@ -65,6 +69,7 @@ final class PrivateUserFieldsTest extends TestCase
 
     public function test_hides_private_fields_when_order_is_paid(): void
     {
+        $this->signIn();
         $user = User::factory()->create();
         $order = Order::factory()->create(['user_id' => $user->id, 'status' => 'pending']);
 

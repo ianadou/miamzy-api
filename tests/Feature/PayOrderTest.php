@@ -17,6 +17,7 @@ final class PayOrderTest extends TestCase
     {
         $order = Order::factory()->create(['status' => 'pending', 'total_cents' => 3150, 'currency' => 'EUR']);
         $this->travelTo('2026-12-10 09:31:00');
+        $this->signIn();
 
         $response = $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);
 
@@ -34,6 +35,7 @@ final class PayOrderTest extends TestCase
 
     public function test_marks_order_as_paid_when_payment_succeeds(): void
     {
+        $this->signIn();
         $order = Order::factory()->create(['status' => 'pending']);
         $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'paypal'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);
 
@@ -44,6 +46,7 @@ final class PayOrderTest extends TestCase
 
     public function test_returns_validation_problem_when_payment_method_is_unknown(): void
     {
+        $this->signIn();
         $order = Order::factory()->create(['status' => 'pending']);
 
         $response = $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'cash'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);

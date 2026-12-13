@@ -1,0 +1,22 @@
+meta {
+  name: Sans jeton (401)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/orders
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 401
+}
+
+tests {
+  test("demande de se connecter", function () {
+    expect(res.headers["www-authenticate"]).to.equal("Bearer");
+    expect(res.body.type).to.equal("https://miamzy.example/problems/unauthenticated");
+  });
+}

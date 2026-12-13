@@ -14,6 +14,7 @@ final class CourierPositionTest extends TestCase
 
     public function test_stores_position_when_courier_sends_it(): void
     {
+        $this->signIn();
         $courier = Courier::factory()->create();
         $this->freezeTime();
 
@@ -30,6 +31,7 @@ final class CourierPositionTest extends TestCase
 
     public function test_returns_latest_position_when_client_reads_it(): void
     {
+        $this->signIn();
         $courier = Courier::factory()->create();
         $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357]);
         $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 45.7578, 'longitude' => 4.832]);
@@ -42,8 +44,9 @@ final class CourierPositionTest extends TestCase
         $this->assertMatchesContract($response->baseResponse, 'get', '/couriers/{courierId}/position');
     }
 
-    public function test_reads_position_without_querying_database_when_position_is_recent(): void
+    public function test_reads_position_without_querying_couriers_when_position_is_recent(): void
     {
+        $this->signIn();
         $courier = Courier::factory()->create();
         $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357]);
         DB::enableQueryLog();
@@ -51,11 +54,12 @@ final class CourierPositionTest extends TestCase
         $response = $this->getJson("/v1/couriers/{$courier->id}/position");
 
         $response->assertOk();
-        $this->assertSame([], DB::getQueryLog());
+        $this->assertSame([], array_filter(DB::getQueryLog(), fn (array $query) => str_contains($query['query'], '"couriers"')));
     }
 
     public function test_forgets_position_when_courier_stops_sending(): void
     {
+        $this->signIn();
         $courier = Courier::factory()->create();
         $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357]);
         $this->travel(config()->integer('miamzy.courier_position_ttl_seconds') + 1)->seconds();
@@ -68,6 +72,7 @@ final class CourierPositionTest extends TestCase
 
     public function test_returns_not_found_problem_when_courier_does_not_exist(): void
     {
+        $this->signIn();
         $response = $this->putJson('/v1/couriers/999/position', ['latitude' => 45.764, 'longitude' => 4.8357]);
 
         $response->assertNotFound()->assertJsonPath('type', 'https://miamzy.example/problems/not-found');
@@ -76,6 +81,7 @@ final class CourierPositionTest extends TestCase
 
     public function test_returns_not_found_problem_when_position_of_unknown_courier_is_read(): void
     {
+        $this->signIn();
         $response = $this->getJson('/v1/couriers/999/position');
 
         $response->assertNotFound()->assertExactJson([
@@ -89,6 +95,7 @@ final class CourierPositionTest extends TestCase
 
     public function test_returns_validation_problem_when_coordinates_are_out_of_range(): void
     {
+        $this->signIn();
         $courier = Courier::factory()->create();
 
         $response = $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 91, 'longitude' => -181]);
@@ -106,6 +113,7 @@ final class CourierPositionTest extends TestCase
     #[DataProvider('incompleteCoordinates')]
     public function test_returns_validation_problem_when_coordinate_is_missing_or_not_a_number(array $body, string $detail): void
     {
+        $this->signIn();
         $courier = Courier::factory()->create();
 
         $response = $this->putJson("/v1/couriers/{$courier->id}/position", $body);
@@ -129,6 +137,7 @@ final class CourierPositionTest extends TestCase
 
     public function test_returns_too_many_requests_problem_when_courier_exceeds_position_limit(): void
     {
+        $this->signIn();
         config(['miamzy.rate_limit.positions' => 2]);
         $courier = Courier::factory()->create();
         $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357]);
@@ -144,6 +153,7 @@ final class CourierPositionTest extends TestCase
 
     public function test_accepts_other_courier_from_same_address_when_first_courier_is_limited(): void
     {
+        $this->signIn();
         config(['miamzy.rate_limit.positions' => 1]);
         [$limitedCourier, $otherCourier] = Courier::factory()->count(2)->create();
         $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])->putJson("/v1/couriers/{$limitedCourier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357]);
@@ -156,6 +166,7 @@ final class CourierPositionTest extends TestCase
 
     public function test_ignores_address_write_limit_when_couriers_send_positions(): void
     {
+        $this->signIn();
         config(['miamzy.rate_limit.writes' => 1]);
         [$firstCourier, $secondCourier] = Courier::factory()->count(2)->create();
         $this->putJson("/v1/couriers/{$firstCourier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357]);
@@ -167,6 +178,7 @@ final class CourierPositionTest extends TestCase
 
     public function test_refuses_position_without_querying_database_when_limit_is_exceeded(): void
     {
+        $this->signIn();
         config(['miamzy.rate_limit.positions' => 1]);
         $courier = Courier::factory()->create();
         $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357]);
@@ -176,5 +188,19 @@ final class CourierPositionTest extends TestCase
 
         $response->assertTooManyRequests();
         $this->assertSame([], DB::getQueryLog());
+    }
+
+    public function test_keeps_courier_quota_when_requests_without_token_flood_it(): void
+    {
+        config(['miamzy.rate_limit.positions' => 2]);
+        $courier = Courier::factory()->create();
+        $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357])->assertUnauthorized();
+        $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357])->assertUnauthorized();
+        $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357]);
+        $this->signIn();
+
+        $response = $this->putJson("/v1/couriers/{$courier->id}/position", ['latitude' => 45.764, 'longitude' => 4.8357]);
+
+        $response->assertOk();
     }
 }

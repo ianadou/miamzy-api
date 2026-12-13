@@ -16,6 +16,7 @@ final class ProblemDetailsTest extends TestCase
     #[Group('filet')]
     public function test_returns_not_found_problem_when_order_does_not_exist(): void
     {
+        $this->signIn();
         $response = $this->getJson('/v1/orders/999999');
 
         $response->assertNotFound()
@@ -31,7 +32,8 @@ final class ProblemDetailsTest extends TestCase
 
     public function test_returns_invalid_json_problem_when_body_is_malformed(): void
     {
-        $response = $this->call('POST', '/v1/orders', server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], content: '{"userId": 1,');
+        $this->signIn();
+        $response = $this->call('POST', '/v1/orders', server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', ...$this->authorizationServerVariables()], content: '{"userId": 1,');
 
         $response->assertBadRequest()
             ->assertHeader('Content-Type', 'application/problem+json')
@@ -46,13 +48,15 @@ final class ProblemDetailsTest extends TestCase
 
     public function test_accepts_request_without_body_when_content_type_is_json(): void
     {
-        $response = $this->call('GET', '/v1/orders', server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json']);
+        $this->signIn();
+        $response = $this->call('GET', '/v1/orders', server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', ...$this->authorizationServerVariables()]);
 
         $response->assertOk();
     }
 
     public function test_returns_problem_when_client_does_not_ask_for_json(): void
     {
+        $this->signIn();
         $response = $this->get('/v1/orders/999999');
 
         $response->assertNotFound()
@@ -62,6 +66,7 @@ final class ProblemDetailsTest extends TestCase
 
     public function test_hides_technical_details_when_unexpected_error_occurs(): void
     {
+        $this->signIn();
         Exceptions::fake();
         Route::get('v1/panne', fn () => throw new RuntimeException('SQLSTATE[23503] orders_user_id_foreign'));
 
@@ -79,6 +84,7 @@ final class ProblemDetailsTest extends TestCase
 
     public function test_reports_technical_details_when_unexpected_error_occurs(): void
     {
+        $this->signIn();
         Exceptions::fake();
         Route::get('v1/panne', fn () => throw new RuntimeException('SQLSTATE[23503] orders_user_id_foreign'));
 
@@ -89,6 +95,7 @@ final class ProblemDetailsTest extends TestCase
 
     public function test_returns_generic_problem_when_method_is_not_allowed(): void
     {
+        $this->signIn();
         $response = $this->deleteJson('/v1/orders');
 
         $response->assertMethodNotAllowed()

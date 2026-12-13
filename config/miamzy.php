@@ -16,6 +16,11 @@ return [
         'positions' => (int) env('MIAMZY_RATE_LIMIT_POSITIONS', 30),
     ],
 
+    'jwt' => [
+        'secret' => env('JWT_SECRET'),
+        'ttl_seconds' => (int) env('MIAMZY_JWT_TTL_SECONDS', 900),
+    ],
+
     'demo_password' => env('MIAMZY_DEMO_PASSWORD'),
 
     'seed' => [

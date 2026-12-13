@@ -105,4 +105,14 @@ final class DatabaseSeederTest extends TestCase
         $this->assertSame(5, User::query()->where('email', 'like', '%@miamzy.example')->count());
         $this->assertSame(10, Order::query()->count());
     }
+
+    public function test_creates_no_demo_account_when_environment_is_production(): void
+    {
+        config(['miamzy.seed.orders' => 10]);
+        $this->app['env'] = 'production';
+
+        $this->app->make(DatabaseSeeder::class)->setContainer($this->app)->__invoke();
+
+        $this->assertSame(0, User::query()->where('email', 'like', '%@miamzy.example')->count());
+    }
 }

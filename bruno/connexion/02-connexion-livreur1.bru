@@ -1,0 +1,36 @@
+meta {
+  name: Connexion livreur 1
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/tokens
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "livreur1@miamzy.example",
+    "password": "{{demoPassword}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("accessToken", res.body.accessToken);
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("renvoie un jeton Bearer valable 15 minutes", function () {
+    expect(res.body.tokenType).to.equal("Bearer");
+    expect(res.body.expiresIn).to.equal(900);
+    expect(res.body.accessToken.split(".")).to.have.lengthOf(3);
+  });
+}
