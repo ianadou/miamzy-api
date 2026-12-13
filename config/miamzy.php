@@ -10,6 +10,11 @@ return [
 
     'courier_position_ttl_seconds' => (int) env('MIAMZY_COURIER_POSITION_TTL_SECONDS', 120),
 
+    'login' => [
+        'max_failures' => (int) env('MIAMZY_LOGIN_MAX_FAILURES', 5),
+        'lockout_seconds' => (int) env('MIAMZY_LOGIN_LOCKOUT_SECONDS', 900),
+    ],
+
     'rate_limit' => [
         'reads' => (int) env('MIAMZY_RATE_LIMIT_READS', 120),
         'writes' => (int) env('MIAMZY_RATE_LIMIT_WRITES', 20),

@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\AccountLockedException;
 use App\Exceptions\InvalidCredentialsException;
 use App\Exceptions\NotOwnCourierException;
 use App\Exceptions\OrderAlreadyPaidException;
@@ -27,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->throttleApi();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->map(AccountLockedException::class, fn (AccountLockedException $exception) => new ProblemException(ProblemType::TooManyRequests, $exception->getMessage(), ['Retry-After' => $exception->retryAfterSeconds]));
         $exceptions->map(InvalidCredentialsException::class, fn (InvalidCredentialsException $exception) => new ProblemException(ProblemType::InvalidCredentials, $exception->getMessage(), ['WWW-Authenticate' => 'Bearer']));
         $exceptions->map(OrderNotDeliverableException::class, fn (OrderNotDeliverableException $exception) => new ProblemException(ProblemType::Conflict, $exception->getMessage()));
         $exceptions->map(NotOwnCourierException::class, fn (NotOwnCourierException $exception) => new ProblemException(ProblemType::Forbidden, $exception->getMessage()));

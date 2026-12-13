@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: API Miamzy
-  version: 2.2.0
+  version: 2.3.0
   description: |
     API de commande de repas Miamzy.
 
@@ -285,6 +285,8 @@ paths:
         et aucune donnée personnelle : son contenu est lisible par quiconque le détient.
         Un mauvais mot de passe et un e-mail inconnu donnent exactement la même réponse `401`
         (`invalid-credentials`).
+        Après 5 échecs sur un même e-mail, existant ou non, le compte est bloqué 15 minutes :
+        `429` (`too-many-requests`) avec `Retry-After`, même avec le bon mot de passe.
       operationId: createAccessToken
       security: []
       requestBody:

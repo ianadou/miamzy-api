@@ -12,7 +12,7 @@ final class CreateAccessTokenController
 {
     public function __invoke(LogInRequest $request, LogIn $logIn): JsonResponse
     {
-        $issuedToken = $logIn->handle($request->string('email')->toString(), $request->string('password')->toString());
+        $issuedToken = $logIn->handle($request->string('email')->toString(), $request->string('password')->toString(), (string) $request->ip());
 
         return new JsonResponse([
             'accessToken' => $issuedToken->token,
