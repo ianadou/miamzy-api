@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: API Miamzy
-  version: 2.4.0
+  version: 2.5.0
   description: |
     API de commande de repas Miamzy.
 
@@ -269,6 +269,45 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /restaurants:
+    get:
+      summary: Chercher un restaurant par son nom
+      description: |
+        Route publique, sans jeton. Cherche `q` n'importe où dans le nom, sans distinction de casse.
+        Le texte est passé à la base comme paramètre lié, jamais collé dans la requête SQL ;
+        `%` et `_` y sont des caractères ordinaires. Au plus 20 restaurants, par ordre alphabétique.
+      operationId: searchRestaurants
+      security: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+            example: piz
+      responses:
+        '200':
+          description: Les restaurants trouvés, éventuellement aucun.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: array
+                    maxItems: 20
+                    items:
+                      $ref: '#/components/schemas/Restaurant'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '429':
@@ -574,6 +613,18 @@ components:
           maxLength: 50
           description: Code promo facultatif, sans distinction de casse. Inconnu ou expiré, il donne une erreur 422.
           example: BIENVENUE10
+
+    Restaurant:
+      type: object
+      required: [id, name]
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Pizzeria Bella Napoli
 
     UpdateUserProfileRequest:
       type: object
