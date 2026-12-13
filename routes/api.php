@@ -11,6 +11,7 @@ use App\Http\Controllers\ShowOrderController;
 use App\Http\Controllers\ShowUserProfileController;
 use App\Http\Controllers\UpdateCourierPositionController;
 use App\Http\Controllers\UpdateOrderStatusController;
+use App\Http\Controllers\UpdateUserProfileController;
 use App\Http\Middleware\EnsureIdempotency;
 use Illuminate\Support\Facades\Route;
 
@@ -23,5 +24,6 @@ Route::get('admin/orders', ListAllOrdersController::class);
 Route::post('tokens', CreateAccessTokenController::class);
 Route::post('users', RegisterUserController::class);
 Route::get('users/{userId}', ShowUserProfileController::class)->whereNumber('userId')->name('users.show');
+Route::patch('users/{userId}', UpdateUserProfileController::class)->whereNumber('userId');
 Route::put('couriers/{courierId}/position', UpdateCourierPositionController::class)->whereNumber('courierId')->withoutMiddleware('throttle:api')->middleware('throttle:positions');
 Route::get('couriers/{courierId}/position', ShowCourierPositionController::class)->whereNumber('courierId');

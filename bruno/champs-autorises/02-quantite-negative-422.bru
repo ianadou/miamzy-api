@@ -1,0 +1,24 @@
+meta {
+  name: Quantité négative (422)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/orders
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "restaurantId": {{restaurantId}},
+    "items": [
+      { "dishId": 1, "quantity": -3 }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 422
+}

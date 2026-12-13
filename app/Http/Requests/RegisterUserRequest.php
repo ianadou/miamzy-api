@@ -10,8 +10,6 @@ use Illuminate\Validation\Rules\Unique;
 
 final class RegisterUserRequest extends FormRequest
 {
-    private const int MAX_NAME_LENGTH = 100;
-
     private const int MAX_EMAIL_LENGTH = 255;
 
     private const int MIN_PASSWORD_LENGTH = 12;
@@ -31,7 +29,7 @@ final class RegisterUserRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:'.self::MAX_NAME_LENGTH],
+            'name' => ['required', 'string', 'max:'.User::MAX_NAME_LENGTH],
             'email' => ['bail', 'required', 'string', 'email', 'max:'.self::MAX_EMAIL_LENGTH, Rule::unique(User::class, 'email')],
             'password' => ['bail', 'required', 'string', 'min:'.self::MIN_PASSWORD_LENGTH, $this->fitsInBcrypt(...)],
         ];
