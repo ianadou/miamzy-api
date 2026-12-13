@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Auth\LoginAttempts;
+use App\Exceptions\AccountLockedException;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\HttpFoundation\Response;
@@ -111,9 +114,10 @@ final class BruteForceTest extends TestCase
 
         $this->logIn($user->email, 'secret-tente-par-attaquant');
 
-        $log->shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $context['email'] === $user->email
+        $log->shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $context['account'] === hash('sha256', $user->email)
             && $context['ip'] === '127.0.0.1'
-            && ! str_contains($message.json_encode($context), 'secret-tente-par-attaquant'))->once();
+            && ! str_contains($message.json_encode($context), 'secret-tente-par-attaquant')
+            && ! str_contains($message.json_encode($context), $user->email))->once();
     }
 
     public function test_logs_lockout_when_account_is_locked(): void
@@ -124,7 +128,32 @@ final class BruteForceTest extends TestCase
 
         $this->logIn($user->email, self::PASSWORD);
 
-        $log->shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => str_contains($message, 'bloqué') && $context['email'] === $user->email)->once();
+        $log->shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => str_contains($message, 'bloqué') && $context['account'] === hash('sha256', $user->email))->once();
+    }
+
+    public function test_refuses_sixth_attempt_when_five_attempts_are_still_being_checked(): void
+    {
+        $attempts = app(LoginAttempts::class);
+        foreach (range(1, 5) as $attempt) {
+            $attempts->reserve('cible@miamzy.example', '203.0.113.7');
+        }
+
+        $this->expectException(AccountLockedException::class);
+
+        $attempts->reserve('CIBLE@miamzy.example', '203.0.113.8');
+    }
+
+    public function test_keeps_counting_attempts_already_past_lock_check_when_account_gets_locked(): void
+    {
+        $attempts = app(LoginAttempts::class);
+        foreach (range(1, 6) as $attempt) {
+            rescue(fn () => $attempts->reserve('cible@miamzy.example', '203.0.113.7'), report: false);
+        }
+        RateLimiter::clear('login-lock:'.hash('sha256', 'cible@miamzy.example'));
+
+        $this->expectException(AccountLockedException::class);
+
+        $attempts->reserve('cible@miamzy.example', '203.0.113.8');
     }
 
     private function account(): User
