@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
 
 final class User extends Model implements AuthenticatableContract
 {
+    public const int MAX_NAME_LENGTH = 100;
+
     use Authenticatable;
 
     /** @use HasFactory<UserFactory> */
