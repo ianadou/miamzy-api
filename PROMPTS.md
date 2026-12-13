@@ -189,3 +189,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien sur cette étape.
+
+## Étape 7: Seuls les champs autorisés
+
+**Ce que j'ai demandé à l'IA :** qu'un `role: admin` envoyé ne change rien, qu'une quantité négative ou un statut inconnu donnent `422`, et qu'un prix envoyé soit ignoré.
+
+**Ce qu'elle a bien fait :** trois protections existaient déjà depuis le TP 1, donc leurs tests passaient dès leur écriture. Plutôt que de s'en contenter, elle a remis chaque faille dans le code (corps copié dans le modèle, prix lu dans le corps, minimum de quantité retiré, statut libre) pour prouver que chaque test la détecte.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
