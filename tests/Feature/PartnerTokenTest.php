@@ -7,8 +7,10 @@ use App\Models\PartnerToken;
 use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
+#[Group('attaque')]
 final class PartnerTokenTest extends TestCase
 {
     use RefreshDatabase;

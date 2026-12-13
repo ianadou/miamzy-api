@@ -8,8 +8,10 @@ use App\Models\Dish;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
+#[Group('attaque')]
 final class MassAssignmentTest extends TestCase
 {
     use RefreshDatabase;

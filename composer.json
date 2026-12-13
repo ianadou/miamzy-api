@@ -38,6 +38,10 @@
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test"
         ],
+        "test:attaques": [
+            "@php artisan config:clear --ansi @no_additional_args",
+            "@php artisan test --group=attaque"
+        ],
         "check": [
             "@lint",
             "@analyse",

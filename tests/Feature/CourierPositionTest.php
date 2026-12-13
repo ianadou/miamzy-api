@@ -6,6 +6,7 @@ use App\Models\Courier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 final class CourierPositionTest extends TestCase
@@ -186,6 +187,7 @@ final class CourierPositionTest extends TestCase
         $this->assertSame([], DB::getQueryLog());
     }
 
+    #[Group('attaque')]
     public function test_keeps_courier_quota_when_requests_without_token_flood_it(): void
     {
         config(['miamzy.rate_limit.positions' => 2]);
