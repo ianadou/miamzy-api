@@ -214,3 +214,24 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Garder `userId` obligatoire et vérifier qu'il est égal à l'utilisateur du jeton : un champ qui ne peut prendre qu'une valeur ne sert à rien.
   - Faire de la vérification en `403` pour l'administrateur : il voit tout, la question ne se pose pas pour lui ; les refus par rôle sont l'étape 5.
   - La migration vide les clés d'idempotence existantes : elles ne vivent que 24 heures et n'avaient pas de propriétaire à qui les rattacher.
+
+## Étape 5 : Des routes réservées à certains rôles
+
+- Ce qu'on a décidé :
+  - Chaque contrôleur déclare qui peut l'appeler, avec l'attribut `#[AllowRoles(...)]`, par exemple `#[AllowRoles(Role::Admin)]` sur `ListAllOrdersController`. Un middleware global du groupe `api`, `AuthorizeRole`, placé juste après l'authentification, compare le rôle de l'utilisateur (lu en base) à cette liste.
+  - Refus par défaut : une route sans `#[AllowRoles]` ni `#[PublicEndpoint]` répond `403` à tout le monde, administrateur compris. Un test parcourt toutes les routes `/v1` et échoue si l'une d'elles ne déclare rien ; un autre enregistre une route sans attribut et vérifie le `403`.
+  - Les droits suivent le tableau « Rôles et droits » plus haut. `GET /v1/admin/orders` donne la liste de toutes les commandes, même pagination que `GET /v1/orders`, réservée à l'administrateur.
+  - `PATCH /v1/orders/{id}` avec `{"status": "delivered"}` : réservé au livreur, seulement pour une commande payée. Il fait passer la commande au nouveau statut `delivered`, ajouté à l'énumération et à la contrainte `CHECK` de la colonne.
+  - Refus du `PATCH` : une deuxième livraison donne `409` ; tout autre statut, connu (`pending`) ou non (`volee`), donne `422`.
+  - Un livreur voit les commandes payées ou livrées (`visibleTo`) et n'envoie que sa propre position : celle d'un autre livreur donne `403`.
+  - Le refus est un `403` au format problème (`forbidden`, « Accès refusé »). Contrat `2.2.0`.
+- Pourquoi :
+  - C'est le cas 4 du bloc 2 : une route d'administration protégée seulement par l'authentification est ouverte à tout compte client. La règle doit être vérifiée par le serveur, pas par l'interface qui cache le bouton.
+  - La règle est écrite à côté du code qu'elle protège : en ouvrant un contrôleur, on voit qui peut l'appeler. Avec le refus par défaut, oublier l'attribut ferme la route au lieu de l'ouvrir, et le test le signale.
+  - Le `403` est ici honnête : la route existe et est documentée, cacher son existence n'apporterait rien. C'est la différence avec l'étape 4, où le `404` cache l'existence d'une ressource qui appartient à quelqu'un.
+  - Pour la position d'un livreur, on répond `403` et pas `404` : les positions sont lisibles par tous les rôles, l'existence du livreur n'est pas un secret.
+  - Un livreur ne voit pas les commandes en attente de paiement : elles ne sont pas encore à livrer.
+- Ce qu'on a écarté, et pourquoi :
+  - Un middleware `role:admin` ajouté route par route dans `routes/api.php` : une route où on l'oublie reste ouverte (autorisation par défaut).
+  - Les Gates et Policies de Laravel pour les rôles : elles s'appellent dans chaque contrôleur et ne refusent rien si on oublie l'appel. Elles restent utiles pour des règles sur une ressource, que l'étape 4 a mises dans les requêtes.
+  - Laisser le client choisir n'importe quel statut : une machine à états limitée à « payée vers livrée » suffit au sujet et ferme les retours en arrière.
