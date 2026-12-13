@@ -235,3 +235,24 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Un middleware `role:admin` ajouté route par route dans `routes/api.php` : une route où on l'oublie reste ouverte (autorisation par défaut).
   - Les Gates et Policies de Laravel pour les rôles : elles s'appellent dans chaque contrôleur et ne refusent rien si on oublie l'appel. Elles restent utiles pour des règles sur une ressource, que l'étape 4 a mises dans les requêtes.
   - Laisser le client choisir n'importe quel statut : une machine à états limitée à « payée vers livrée » suffit au sujet et ferme les retours en arrière.
+
+## Étape 6 : Résister à la force brute
+
+- Ce qu'on a décidé :
+  - Les échecs de connexion sont comptés par compte, dans Redis (`RateLimiter` de Laravel, `app/Auth/LoginAttempts.php`). La clé est l'empreinte SHA-256 de l'e-mail en minuscules.
+  - Au 5e échec en moins de 15 minutes, le compte est bloqué 15 minutes : `429` (`too-many-requests`) avec `Retry-After` en secondes. Réglable par `MIAMZY_LOGIN_MAX_FAILURES` et `MIAMZY_LOGIN_LOCKOUT_SECONDS`.
+  - Le blocage est vérifié avant le mot de passe : pendant le blocage, même le bon mot de passe reçoit `429`. Une connexion réussie remet le compteur à zéro.
+  - Un e-mail inconnu est compté et bloqué exactement comme un compte existant.
+  - Chaque échec est journalisé (niveau `warning`) avec l'e-mail, l'adresse IP et le nombre d'échecs, de même que chaque tentative refusée pendant le blocage. Le mot de passe tenté n'est jamais journalisé, et le paramètre `$password` porte `#[\SensitiveParameter]` (étape 2) pour ne pas apparaître dans une trace d'exception.
+- Pourquoi :
+  - C'est le cas 2 du bloc 2 : la limite par adresse IP du TP 1 (20 écritures par minute) n'empêche pas un attaquant qui change d'adresse de tester des milliers de mots de passe sur un même compte. Compter par compte l'arrête à 5 essais toutes les 15 minutes, quel que soit le nombre d'adresses.
+  - Vérifier le blocage avant le mot de passe : sinon l'attaquant continuerait à tester pendant le blocage et saurait qu'il a trouvé quand la réponse change.
+  - Compter aussi les e-mails inconnus : sinon le `429` n'apparaîtrait que pour les comptes existants, et l'énumération fermée à l'étape 2 rouvrirait.
+  - L'empreinte de l'e-mail comme clé : Redis ne contient pas la liste des adresses visées.
+  - Le journal permet de repérer une attaque (beaucoup d'échecs, beaucoup de comptes, une même adresse IP) ; y écrire le mot de passe tenté ferait du journal une liste de mots de passe, parfois les vrais avec une faute de frappe.
+- Ce qu'on a écarté, et pourquoi :
+  - Compter par adresse IP seulement : c'est ce que fait déjà la limite d'écriture, et c'est ce que l'attaque contourne.
+  - Compter par couple compte et adresse IP : le vrai propriétaire ne serait pas gêné par un attaquant, mais un attaquant qui change d'adresse retrouverait 5 essais à chaque fois. Le prix du choix retenu : quelqu'un peut bloquer le compte d'un autre 15 minutes en se trompant exprès. On l'accepte, le blocage est court et ne divulgue rien.
+  - Un blocage définitif qui demande un administrateur : déni de service trop facile.
+  - Un CAPTCHA après quelques échecs : hors du périmètre d'une API sans interface.
+  - Limite connue : des requêtes parallèles parties avant le 5e échec peuvent encore être vérifiées ; la limite d'écriture par IP et le coût de bcrypt bornent ce surplus à quelques essais.
