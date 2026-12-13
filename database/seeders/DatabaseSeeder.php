@@ -24,7 +24,9 @@ final class DatabaseSeeder extends Seeder
                 ]);
             }
 
-            $this->call(DemoAccountSeeder::class);
+            if (! app()->isProduction()) {
+                $this->call(DemoAccountSeeder::class);
+            }
         });
     }
 }
