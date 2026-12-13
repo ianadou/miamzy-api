@@ -2,10 +2,12 @@
 
 namespace App\Providers;
 
+use App\Auth\UserTokens;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -15,6 +17,12 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::shouldBeStrict(! $this->app->isProduction());
         JsonResource::withoutWrapping();
+
+        Auth::viaRequest('jwt', function (Request $request) {
+            $token = $request->bearerToken();
+
+            return $token === null ? null : app(UserTokens::class)->user($token);
+        });
 
         RateLimiter::for('api', function (Request $request) {
             $access = $request->isMethodSafe() ? 'reads' : 'writes';

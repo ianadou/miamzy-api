@@ -13,6 +13,8 @@ enum ProblemType: string
     case RequestInProgress = 'request-in-progress';
     case Conflict = 'conflict';
     case TooManyRequests = 'too-many-requests';
+    case Unauthenticated = 'unauthenticated';
+    case InvalidCredentials = 'invalid-credentials';
 
     public function uri(): string
     {
@@ -23,6 +25,7 @@ enum ProblemType: string
     {
         return match ($this) {
             self::InvalidJson, self::MissingIdempotencyKey => 400,
+            self::Unauthenticated, self::InvalidCredentials => 401,
             self::NotFound => 404,
             self::RequestInProgress, self::Conflict => 409,
             self::ValidationError, self::IdempotencyKeyReused => 422,
@@ -43,6 +46,8 @@ enum ProblemType: string
             self::RequestInProgress => 'Requête en cours de traitement',
             self::Conflict => 'Conflit',
             self::TooManyRequests => 'Trop de requêtes',
+            self::Unauthenticated => 'Authentification requise',
+            self::InvalidCredentials => 'Identifiants invalides',
         };
     }
 }

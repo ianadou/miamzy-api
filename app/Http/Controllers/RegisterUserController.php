@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Actions\RegisterUser;
+use App\Http\Attributes\PublicEndpoint;
 use App\Http\Requests\RegisterUserRequest;
 use App\Http\Resources\UserProfileResource;
 use Illuminate\Http\JsonResponse;
 
+#[PublicEndpoint]
 final class RegisterUserController
 {
     public function __invoke(RegisterUserRequest $request, RegisterUser $registerUser): JsonResponse

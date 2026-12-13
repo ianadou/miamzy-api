@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: API Miamzy
-  version: 1.3.0
+  version: 2.0.0
   description: |
     API de commande de repas Miamzy.
 
@@ -12,11 +12,16 @@ info:
     - Dates en **ISO 8601 UTC** (`2026-12-10T09:30:00Z`).
     - Erreurs au format **RFC 9457 Problem Details** (`application/problem+json`), identifiées par `type` :
       `invalid-json`, `validation-error`, `missing-idempotency-key`, `idempotency-key-reused`,
-      `not-found`, `conflict`, `request-in-progress`, `too-many-requests`, `internal-error`.
+      `not-found`, `conflict`, `request-in-progress`, `too-many-requests`, `internal-error`,
+      `unauthenticated`, `invalid-credentials`.
     - Limite de requêtes par adresse IP : 120 lectures et 20 écritures par minute.
       Au-delà : `429` avec l'en-tête `Retry-After` (secondes).
       Exception : l'envoi de position d'un livreur est limité par livreur (voir la route).
-    - Pas d'authentification dans cette version.
+    - Authentification par jeton JWT (`Authorization: Bearer <jeton>`), obtenu avec `POST /tokens`,
+      signé en HS256 et valable 15 minutes au plus. Sans jeton, ou avec un jeton invalide ou expiré,
+      toute route autre que l'inscription et la connexion répond `401` (`unauthenticated`)
+      avec l'en-tête `WWW-Authenticate`. À l'expiration, le client se reconnecte.
+    - Version 2.0.0 : l'authentification devient obligatoire, ce qui casse les clients de la version 1.x.
   license:
     name: MIT
     url: https://opensource.org/license/mit
@@ -31,7 +36,8 @@ servers:
         default: localhost
       port:
         default: '8080'
-security: []
+security:
+  - bearerAuth: []
 
 paths:
   /orders:
@@ -61,6 +67,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrderPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '429':
@@ -95,6 +103,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '400':
           $ref: '#/components/responses/BadRequest'
         '422':
@@ -117,6 +127,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -160,12 +172,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /tokens:
+    post:
+      summary: Se connecter et obtenir un jeton d'accès
+      description: |
+        Renvoie un jeton JWT signé (HS256), valable `expiresIn` secondes (15 minutes au plus).
+        Il contient `sub` (identifiant de l'utilisateur), `role`, `iss`, `aud`, `iat` et `exp`,
+        et aucune donnée personnelle : son contenu est lisible par quiconque le détient.
+        Un mauvais mot de passe et un e-mail inconnu donnent exactement la même réponse `401`
+        (`invalid-credentials`).
+      operationId: createAccessToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogInRequest'
+      responses:
+        '200':
+          description: Jeton d'accès.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '429':
@@ -182,6 +231,7 @@ paths:
         Le mot de passe est haché avec bcrypt et n'apparaît dans aucune réponse.
         L'adresse e-mail est enregistrée en minuscules.
       operationId: registerUser
+      security: []
       requestBody:
         required: true
         content:
@@ -229,6 +279,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -259,6 +311,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CourierPosition'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -281,6 +335,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CourierPosition'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -289,6 +345,12 @@ paths:
           $ref: '#/components/responses/InternalError'
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   parameters:
     OrderId:
       name: orderId
@@ -374,6 +436,35 @@ components:
           maxLength: 50
           description: Code promo facultatif, sans distinction de casse. Inconnu ou expiré, il donne une erreur 422.
           example: BIENVENUE10
+
+    LogInRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          maxLength: 255
+          example: client1@miamzy.example
+        password:
+          type: string
+          format: password
+          maxLength: 255
+
+    AccessToken:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      additionalProperties: false
+      properties:
+        accessToken:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJtaWFtenktYXV0aCJ9.c2lnbmF0dXJl
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          description: Durée de validité du jeton, en secondes.
+          example: 900
 
     RegisterUserRequest:
       type: object
@@ -624,6 +715,27 @@ components:
   responses:
     BadRequest:
       description: JSON illisible (`invalid-json`) ou clé d'idempotence absente (`missing-idempotency-key`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Jeton absent, invalide ou expiré (`unauthenticated`).
+      headers:
+        WWW-Authenticate:
+          description: '`Bearer` sans jeton, `Bearer error="invalid_token"` pour un jeton refusé.'
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InvalidCredentials:
+      description: E-mail inconnu ou mot de passe faux, sans distinction (`invalid-credentials`).
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
       content:
         application/problem+json:
           schema:

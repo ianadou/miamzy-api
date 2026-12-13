@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use App\Auth\UserTokens;
+use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Str;
 use Osteel\OpenApi\Testing\ValidatorBuilder;
@@ -16,7 +18,23 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
-        config(['miamzy.demo_password' => Str::random(24)]);
+        config(['miamzy.demo_password' => Str::random(24), 'miamzy.jwt.secret' => Str::random(64)]);
+    }
+
+    protected function signIn(?User $user = null): User
+    {
+        $user ??= User::factory()->create();
+        $this->withToken(app(UserTokens::class)->issue($user)->token);
+
+        return $user;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function authorizationServerVariables(): array
+    {
+        return $this->transformHeadersToServerVars($this->defaultHeaders);
     }
 
     protected function assertMatchesContract(Response $response, string $method, string $path): void

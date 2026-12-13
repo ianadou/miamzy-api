@@ -27,6 +27,7 @@ final class IdempotentPaymentTest extends TestCase
     #[DataProvider('invalidKeyHeaders')]
     public function test_returns_missing_key_problem_when_idempotency_key_is_invalid(array $headers): void
     {
+        $this->signIn();
         $order = Order::factory()->create(['status' => 'pending']);
 
         $response = $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], $headers);
@@ -57,6 +58,7 @@ final class IdempotentPaymentTest extends TestCase
 
     public function test_records_single_payment_when_same_request_is_sent_three_times(): void
     {
+        $this->signIn();
         $order = Order::factory()->create(['status' => 'pending']);
 
         foreach (range(1, 3) as $attempt) {
@@ -69,6 +71,7 @@ final class IdempotentPaymentTest extends TestCase
     #[Group('filet')]
     public function test_replays_first_response_when_same_request_is_retried(): void
     {
+        $this->signIn();
         $order = Order::factory()->create(['status' => 'pending']);
         $first = $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);
         $this->travel(5)->minutes();
@@ -82,6 +85,7 @@ final class IdempotentPaymentTest extends TestCase
 
     public function test_records_new_payment_when_another_order_is_paid_with_another_key(): void
     {
+        $this->signIn();
         $order = Order::factory()->create(['status' => 'pending']);
         $otherOrder = Order::factory()->create(['status' => 'pending']);
         $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);
@@ -94,6 +98,7 @@ final class IdempotentPaymentTest extends TestCase
 
     public function test_returns_key_reused_problem_when_same_key_is_sent_with_another_body(): void
     {
+        $this->signIn();
         $order = Order::factory()->create(['status' => 'pending']);
         $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);
 
@@ -111,6 +116,7 @@ final class IdempotentPaymentTest extends TestCase
 
     public function test_returns_in_progress_problem_when_same_request_is_still_being_processed(): void
     {
+        $this->signIn();
         $order = Order::factory()->create(['status' => 'pending']);
         $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);
         IdempotencyKey::query()->update(['response_status' => null, 'response_content_type' => null, 'response_body' => null]);
@@ -129,6 +135,7 @@ final class IdempotentPaymentTest extends TestCase
 
     public function test_returns_conflict_problem_when_order_is_already_paid(): void
     {
+        $this->signIn();
         $order = Order::factory()->create(['status' => 'paid']);
 
         $response = $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);
@@ -145,6 +152,7 @@ final class IdempotentPaymentTest extends TestCase
 
     public function test_accepts_retry_with_same_key_when_first_attempt_failed(): void
     {
+        $this->signIn();
         Exceptions::fake();
         $order = Order::factory()->create(['status' => 'pending']);
         Payment::creating(fn () => throw new RuntimeException('Panne simulée du paiement'));
@@ -158,6 +166,7 @@ final class IdempotentPaymentTest extends TestCase
 
     public function test_forgets_key_when_retention_period_is_over(): void
     {
+        $this->signIn();
         $order = Order::factory()->create(['status' => 'pending']);
         $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);
         $this->travel(config()->integer('miamzy.idempotency_ttl_hours'))->hours();
@@ -169,6 +178,7 @@ final class IdempotentPaymentTest extends TestCase
 
     public function test_keeps_key_when_retention_period_is_not_over(): void
     {
+        $this->signIn();
         $order = Order::factory()->create(['status' => 'pending']);
         $this->postJson("/v1/orders/{$order->id}/payments", ['method' => 'card'], ['Idempotency-Key' => self::IDEMPOTENCY_KEY]);
         $this->travel(config()->integer('miamzy.idempotency_ttl_hours') - 1)->hours();

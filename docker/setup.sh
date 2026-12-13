@@ -16,6 +16,7 @@ ensure_secret() {
 [ -f .env ] || cp .env.example .env
 grep -q '^APP_KEY=.' .env || php artisan key:generate --no-interaction
 ensure_secret MIAMZY_DEMO_PASSWORD 12
+ensure_secret JWT_SECRET 32
 
 php artisan migrate --force --no-interaction
 php artisan db:seed --force --no-interaction

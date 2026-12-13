@@ -17,6 +17,7 @@ final class PromoCodeTest extends TestCase
 
     public function test_applies_percent_discount_when_promo_code_is_percent(): void
     {
+        $this->signIn();
         $dish = Dish::factory()->create(['price_cents' => 2000]);
         PromoCode::factory()->create(['code' => 'BIENVENUE10', 'discount_type' => DiscountType::Percent, 'discount_value' => 10]);
 
@@ -37,6 +38,7 @@ final class PromoCodeTest extends TestCase
 
     public function test_applies_fixed_discount_when_promo_code_is_fixed(): void
     {
+        $this->signIn();
         $dish = Dish::factory()->create(['price_cents' => 2000]);
         PromoCode::factory()->create(['code' => 'MOINS5', 'discount_type' => DiscountType::Fixed, 'discount_value' => 500]);
 
@@ -55,6 +57,7 @@ final class PromoCodeTest extends TestCase
 
     public function test_creates_order_as_before_when_promo_code_is_absent(): void
     {
+        $this->signIn();
         $dish = Dish::factory()->create(['price_cents' => 2000]);
 
         $response = $this->postJson('/v1/orders', [
@@ -73,6 +76,7 @@ final class PromoCodeTest extends TestCase
     #[Group('filet')]
     public function test_charges_discounted_total_when_discounted_order_is_paid(): void
     {
+        $this->signIn();
         $dish = Dish::factory()->create(['price_cents' => 2000]);
         PromoCode::factory()->create(['code' => 'BIENVENUE10', 'discount_type' => DiscountType::Percent, 'discount_value' => 10]);
         $this->postJson('/v1/orders', [
@@ -90,6 +94,7 @@ final class PromoCodeTest extends TestCase
 
     public function test_returns_validation_problem_when_promo_code_is_unknown(): void
     {
+        $this->signIn();
         $dish = Dish::factory()->create();
 
         $response = $this->postJson('/v1/orders', [
@@ -106,6 +111,7 @@ final class PromoCodeTest extends TestCase
 
     public function test_returns_validation_problem_when_promo_code_is_expired(): void
     {
+        $this->signIn();
         $dish = Dish::factory()->create();
         PromoCode::factory()->create(['code' => 'ETE2026', 'expires_at' => now()->subDay()]);
 
@@ -123,6 +129,7 @@ final class PromoCodeTest extends TestCase
 
     public function test_applies_promo_code_when_its_case_differs(): void
     {
+        $this->signIn();
         $dish = Dish::factory()->create(['price_cents' => 2000]);
         PromoCode::factory()->create(['code' => 'BIENVENUE10', 'discount_type' => DiscountType::Percent, 'discount_value' => 10]);
 

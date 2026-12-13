@@ -12,6 +12,7 @@ final class ShowUserProfileTest extends TestCase
 
     public function test_returns_public_profile_when_user_exists(): void
     {
+        $this->signIn();
         $user = User::factory()->create(['name' => 'Camille Dupont', 'created_at' => '2025-03-01 08:30:00']);
 
         $response = $this->getJson("/v1/users/{$user->id}");

@@ -15,6 +15,7 @@ final class CreateOrderTest extends TestCase
 
     public function test_creates_order_priced_from_menu_when_payload_is_valid(): void
     {
+        $this->signIn();
         $user = User::factory()->create();
         $restaurant = Restaurant::factory()->create();
         $burger = Dish::factory()->create(['restaurant_id' => $restaurant->id, 'name' => 'Burger maison', 'price_cents' => 1250]);
@@ -44,6 +45,7 @@ final class CreateOrderTest extends TestCase
 
     public function test_keeps_ordered_price_when_menu_price_changes_later(): void
     {
+        $this->signIn();
         $dish = Dish::factory()->create(['price_cents' => 1250]);
         $this->postJson('/v1/orders', [
             'userId' => User::factory()->create()->id,
@@ -59,6 +61,7 @@ final class CreateOrderTest extends TestCase
 
     public function test_returns_validation_problem_with_field_errors_when_items_are_missing(): void
     {
+        $this->signIn();
         $user = User::factory()->create();
         $restaurant = Restaurant::factory()->create();
 
@@ -80,6 +83,7 @@ final class CreateOrderTest extends TestCase
 
     public function test_returns_validation_problem_when_user_does_not_exist(): void
     {
+        $this->signIn();
         $dish = Dish::factory()->create();
 
         $response = $this->postJson('/v1/orders', [
@@ -95,6 +99,7 @@ final class CreateOrderTest extends TestCase
 
     public function test_returns_validation_problem_when_user_id_is_not_an_integer(): void
     {
+        $this->signIn();
         $dish = Dish::factory()->create();
 
         $response = $this->postJson('/v1/orders', [
@@ -110,6 +115,7 @@ final class CreateOrderTest extends TestCase
 
     public function test_returns_validation_problem_when_restaurant_does_not_exist(): void
     {
+        $this->signIn();
         $dish = Dish::factory()->create();
 
         $response = $this->postJson('/v1/orders', [
@@ -125,6 +131,7 @@ final class CreateOrderTest extends TestCase
 
     public function test_returns_validation_problem_when_dish_belongs_to_another_restaurant(): void
     {
+        $this->signIn();
         $restaurant = Restaurant::factory()->create();
         $otherRestaurantDish = Dish::factory()->create();
 
@@ -141,6 +148,7 @@ final class CreateOrderTest extends TestCase
 
     public function test_returns_validation_problem_when_cart_has_too_many_lines(): void
     {
+        $this->signIn();
         $dish = Dish::factory()->create();
 
         $response = $this->postJson('/v1/orders', [
