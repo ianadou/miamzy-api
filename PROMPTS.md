@@ -216,3 +216,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien sur cette étape.
+
+## Étape 10: Un jeton partenaire
+
+**Ce que j'ai demandé à l'IA :** un jeton partenaire qui lit les commandes d'un seul restaurant, refusé partout ailleurs, et révocable sans gêner les autres partenaires.
+
+**Ce qu'elle a bien fait :** elle a gardé seulement l'empreinte du jeton en base, et réutilisé le refus par défaut de l'étape 5 pour que le partenaire soit refusé sur toutes les autres routes sans règle de plus. Dans sa première preuve, elle avait mal masqué le jeton (52 caractères sur 64 restaient visibles) : elle l'a vu avant de committer, a révoqué ce jeton et a refait la preuve avec le jeton entièrement masqué.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
