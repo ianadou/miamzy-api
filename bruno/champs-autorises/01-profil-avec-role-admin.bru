@@ -1,0 +1,28 @@
+meta {
+  name: Profil envoyé avec role admin (rôle inchangé)
+  type: http
+  seq: 1
+}
+
+patch {
+  url: {{baseUrl}}/users/{{userId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "name": "Alice Martin",
+    "role": "admin"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("le rôle reste client", function () {
+    expect(res.body.role).to.equal("client");
+  });
+}
