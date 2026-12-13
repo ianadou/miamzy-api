@@ -1,0 +1,25 @@
+meta {
+  name: Admin : toutes les commandes (200)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/admin/orders
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAdmin}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("contient des commandes de plusieurs clients", function () {
+    expect(new Set(res.body.data.map((order) => order.userId)).size).to.be.above(1);
+  });
+}

@@ -1,0 +1,25 @@
+meta {
+  name: Livreur : la livre une deuxième fois (409)
+  type: http
+  seq: 11
+}
+
+patch {
+  url: {{baseUrl}}/orders/{{orderToDeliver}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenLivreur1}}
+}
+
+body:json {
+  {
+    "status": "delivered"
+  }
+}
+
+assert {
+  res.status: eq 409
+}

@@ -1,0 +1,25 @@
+meta {
+  name: Client : marque sa commande livrée (403)
+  type: http
+  seq: 9
+}
+
+patch {
+  url: {{baseUrl}}/orders/{{orderToDeliver}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenClient1}}
+}
+
+body:json {
+  {
+    "status": "delivered"
+  }
+}
+
+assert {
+  res.status: eq 403
+}

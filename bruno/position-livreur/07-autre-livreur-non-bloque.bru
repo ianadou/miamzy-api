@@ -1,13 +1,17 @@
 meta {
   name: Autre livreur non bloqué
   type: http
-  seq: 5
+  seq: 7
 }
 
 put {
   url: {{baseUrl}}/couriers/{{courierId}}/position
   body: json
-  auth: inherit
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenLivreur2}}
 }
 
 body:json {

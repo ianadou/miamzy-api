@@ -1,0 +1,33 @@
+meta {
+  name: Client : paie la commande
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/orders/{{orderToDeliver}}/payments
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenClient1}}
+}
+
+headers {
+  Idempotency-Key: {{deliveryPaymentKey}}
+}
+
+body:json {
+  {
+    "method": "card"
+  }
+}
+
+script:pre-request {
+  bru.setVar("deliveryPaymentKey", "roles-" + Date.now());
+}
+
+assert {
+  res.status: eq 201
+}
