@@ -234,3 +234,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien sur cette étape.
+
+## Relecture de sécurité des étapes 3 à 10
+
+**Ce que j'ai demandé à l'IA :** travailler de façon sécurisée et qualitative.
+
+**Ce qu'elle a bien fait :** avant de fusionner l'étape 10, elle a fait relire les étapes 3 à 10 par un agent indépendant, qui ne connaissait pas ses conclusions. Il n'a pas trouvé de faille grave, mais trois défauts réels : le blocage de connexion contournable par des essais en parallèle (15 au lieu de 5), l'e-mail en clair dans les journaux, et le mot de passe de la base visible dans la liste des processus pendant le script de changement. Elle les a corrigés avec des tests. Sa première correction du blocage était elle-même fausse : elle remettait le compteur à zéro au moment du blocage, et 10 essais sur 15 passaient. Elle l'a vu en rejouant l'attaque en direct, puis l'a couverte par un test avant de la corriger.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette relecture.

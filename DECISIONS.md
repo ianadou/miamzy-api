@@ -243,7 +243,7 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Au 5e échec en moins de 15 minutes, le compte est bloqué 15 minutes : `429` (`too-many-requests`) avec `Retry-After` en secondes. Réglable par `MIAMZY_LOGIN_MAX_FAILURES` et `MIAMZY_LOGIN_LOCKOUT_SECONDS`.
   - Le blocage est vérifié avant le mot de passe : pendant le blocage, même le bon mot de passe reçoit `429`. Une connexion réussie remet le compteur à zéro.
   - Un e-mail inconnu est compté et bloqué exactement comme un compte existant.
-  - Chaque échec est journalisé (niveau `warning`) avec l'e-mail, l'adresse IP et le nombre d'échecs, de même que chaque tentative refusée pendant le blocage. Le mot de passe tenté n'est jamais journalisé, et le paramètre `$password` porte `#[\SensitiveParameter]` (étape 2) pour ne pas apparaître dans une trace d'exception.
+  - Chaque échec est journalisé (niveau `warning`) avec l'empreinte du compte (SHA-256 de l'e-mail), l'adresse IP et le nombre d'échecs, de même que chaque tentative refusée pendant le blocage. Le mot de passe tenté n'est jamais journalisé, et le paramètre `$password` porte `#[\SensitiveParameter]` (étape 2) pour ne pas apparaître dans une trace d'exception.
 - Pourquoi :
   - C'est le cas 2 du bloc 2 : la limite par adresse IP du TP 1 (20 écritures par minute) n'empêche pas un attaquant qui change d'adresse de tester des milliers de mots de passe sur un même compte. Compter par compte l'arrête à 5 essais toutes les 15 minutes, quel que soit le nombre d'adresses.
   - Vérifier le blocage avant le mot de passe : sinon l'attaquant continuerait à tester pendant le blocage et saurait qu'il a trouvé quand la réponse change.
@@ -255,7 +255,10 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Compter par couple compte et adresse IP : le vrai propriétaire ne serait pas gêné par un attaquant, mais un attaquant qui change d'adresse retrouverait 5 essais à chaque fois. Le prix du choix retenu : quelqu'un peut bloquer le compte d'un autre 15 minutes en se trompant exprès. On l'accepte, le blocage est court et ne divulgue rien.
   - Un blocage définitif qui demande un administrateur : déni de service trop facile.
   - Un CAPTCHA après quelques échecs : hors du périmètre d'une API sans interface.
-  - Limite connue : des requêtes parallèles parties avant le 5e échec peuvent encore être vérifiées ; la limite d'écriture par IP et le coût de bcrypt bornent ce surplus à quelques essais.
+- Après relecture de sécurité (agent indépendant, étapes 3 à 10) :
+  - Les essais envoyés en parallèle passaient tous le contrôle : l'échec n'était compté qu'après bcrypt, et 15 requêtes simultanées vérifiaient 15 mots de passe. Chaque essai est maintenant réservé avant bcrypt par une incrémentation atomique du compteur Redis ; au-delà de 5, `429` sans vérifier le mot de passe. Test et preuve (`04-essais-en-parallele.md`) ajoutés.
+  - Le journal contenait l'e-mail tel que saisi : une donnée personnelle, et parfois un mot de passe collé dans le mauvais champ. Il contient maintenant l'empreinte du compte ; pour enquêter sur un compte, on calcule l'empreinte de son e-mail.
+  - Limites connues, gardées : n'importe qui peut bloquer un compte, administrateur compris, 15 minutes avec 5 requêtes (voir plus haut) ; un livreur peut marquer livrée n'importe quelle commande payée, car le modèle ne rattache pas une commande à un livreur (ce serait la prochaine étape, avec une affectation) ; le jeton partenaire voit le `userId` et le code promo des commandes, plus que ce dont un restaurant a besoin.
 
 ## Étape 7 : Seuls les champs autorisés
 
@@ -303,7 +306,7 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Tous les secrets sont lus dans l'environnement (`.env`, ignoré par git). `.env.example` les nomme sans valeur : `APP_KEY`, `JWT_SECRET`, `MIAMZY_DEMO_PASSWORD`, `DB_PASSWORD`.
   - Un service Docker `secrets` passe avant tous les autres (`docker/secrets.sh`). Il crée `.env` s'il manque et tire au hasard chaque secret vide : 24 octets pour la base, 32 pour la clé de signature (64 caractères hexadécimaux), 12 pour les comptes de démo. `.env` passe en `600`.
   - Postgres ne reçoit plus son mot de passe par une variable écrite dans `compose.yaml` (`${DB_PASSWORD:-miamzy}`). Il le lit dans `docker/secrets/db_password`, fichier en `600` dans un dossier en `700`, ignoré par git. Le point d'entrée du conteneur le lit en `root` avant de lancer Postgres.
-  - L'ancien mot de passe par défaut, `miamzy`, reste dans l'historique : on ne réécrit pas l'historique, on change le mot de passe. Une installation neuve en tire un au hasard. Une installation existante le change sans perdre ses données avec `scripts/changer-mot-de-passe-base.sh` (`ALTER ROLE`, puis mise à jour de `.env` et du fichier).
+  - L'ancien mot de passe par défaut, `miamzy`, reste dans l'historique : on ne réécrit pas l'historique, on change le mot de passe. Une installation neuve en tire un au hasard. Une installation existante le change sans perdre ses données avec `scripts/changer-mot-de-passe-base.sh` (`ALTER ROLE` envoyé à `psql` par l'entrée standard, pour que le mot de passe n'apparaisse pas dans la liste des processus, puis mise à jour de `.env` et du fichier).
   - La clé de signature fait au moins 32 caractères, sinon l'API refuse de signer comme de vérifier (étape 2).
   - Des tests vérifient que `.env.example` ne contient aucune valeur secrète, que `.env` et le dossier des secrets sont ignorés, et que `compose.yaml` ne contient pas de mot de passe.
 - Pourquoi :

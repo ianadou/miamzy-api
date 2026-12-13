@@ -18,12 +18,12 @@ final class LogIn
 
     public function handle(string $email, #[SensitiveParameter] string $password, string $ip): IssuedToken
     {
-        $this->attempts->ensureNotLocked($email, $ip);
+        $attempt = $this->attempts->reserve($email, $ip);
         $user = User::query()->where('email', mb_strtolower($email))->first();
         $passwordMatches = Hash::check($password, $user->password ?? self::UNKNOWN_ACCOUNT_HASH);
 
         if ($user === null || ! $passwordMatches) {
-            $this->attempts->recordFailure($email, $ip);
+            $this->attempts->recordFailure($email, $ip, $attempt);
 
             throw new InvalidCredentialsException;
         }
