@@ -1,0 +1,41 @@
+meta {
+  name: Cinq échecs puis le bon mot de passe (429)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/tokens
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{bruteForceEmail}}",
+    "password": "{{demoPassword}}"
+  }
+}
+
+script:pre-request {
+  const email = `inconnu-${Date.now()}@miamzy.example`;
+  bru.setVar("bruteForceEmail", email);
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await bru.sendRequest({
+      method: "POST",
+      url: `${bru.getEnvVar("baseUrl")}/tokens`,
+      headers: { "Content-Type": "application/json" },
+      data: { email, password: `mauvais-${attempt}` }
+    });
+  }
+}
+
+assert {
+  res.status: eq 429
+}
+
+tests {
+  test("dit quand réessayer", function () {
+    expect(Number(res.headers["retry-after"])).to.be.within(1, 900);
+  });
+}

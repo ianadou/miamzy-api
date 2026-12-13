@@ -180,3 +180,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien sur cette étape.
+
+## Étape 6: Résister à la force brute
+
+**Ce que j'ai demandé à l'IA :** bloquer un compte après 5 échecs, même avec le bon mot de passe pendant le blocage, et journaliser les échecs sans le mot de passe.
+
+**Ce qu'elle a bien fait :** elle a compté aussi les e-mails inconnus, pour que le blocage ne rouvre pas l'énumération des comptes. Elle a remarqué que mon journal partait sur la sortie d'erreur du conteneur (`LOG_CHANNEL=stderr`) et non dans un fichier, et a pris la preuve au bon endroit. Un de ses sabotages était mal conçu (il ne testait rien) : elle l'a vu et l'a remplacé par celui qui compte, vérifier le blocage seulement après un mauvais mot de passe.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
