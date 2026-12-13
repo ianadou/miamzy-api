@@ -24,6 +24,12 @@ Au premier lancement, la commande crée `.env` depuis `.env.example`, migre la b
 
 Les ports se changent avec `APP_PORT` et `DOCS_PORT`. Sous Linux, si votre utilisateur n'a pas l'UID 1000, lancez avec `HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up --wait`.
 
+### Secrets
+
+Aucun secret n'est versionné : `.env` est ignoré par git, `.env.example` n'en contient que les noms. Au premier lancement, le service `secrets` crée `.env` et tire au hasard ce qui manque : mot de passe de la base (`DB_PASSWORD`), clé de signature des jetons (`JWT_SECRET`, 64 caractères), mot de passe des comptes de démo. La base reçoit son mot de passe par `docker/secrets/db_password` (droits `600`, ignoré par git).
+
+Installation créée avant le bloc 2 (mot de passe `miamzy` dans `.env`) : `scripts/changer-mot-de-passe-base.sh` le remplace par un mot de passe aléatoire, sans perdre les données. Pour repartir de zéro à la place : `docker compose down -v`, vider `DB_PASSWORD=` dans `.env`, puis `docker compose up --wait`.
+
 ## Comptes de démo
 
 Créés à chaque démarrage (jamais en production), avec le même mot de passe, tiré au hasard dans `.env` au premier lancement :
