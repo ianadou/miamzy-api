@@ -340,3 +340,19 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Un JWT partenaire de longue durée sans table : impossible à révoquer avant son expiration.
   - OAuth 2 complet (`client_credentials`, portées multiples) : le bon outil si les partenaires étaient nombreux, mais un serveur d'autorisation pour une portée unique serait disproportionné. La réponse indique quand même `scope: orders:read` pour le jour où il y en aurait d'autres.
   - Une date d'expiration pour les jetons partenaires : utile, mais le sujet demande la révocation. C'est la prochaine amélioration (rotation, avec deux jetons valides pendant le changement).
+
+## Étape 11 : Des tests d'attaque automatisés
+
+- Ce qu'on a décidé :
+  - 88 tests d'attaque, marqués `#[Group('attaque')]`, rejouent chaque attaque du bloc 2 contre l'API. Ils sont dans des classes nommées d'après l'attaque (`TamperedTokenTest`, `OwnershipTest`, `RoleAccessTest`, `BruteForceTest`, `MassAssignmentTest`, `SearchRestaurantsTest`, `PartnerTokenTest`, `SecretsTest`), plus quelques tests de `AuthenticationTest` et `CourierPositionTest`.
+  - Une commande pour eux seuls : `docker compose exec app composer test:attaques`. Une commande pour tout, TP 1 compris : `composer test`. La CI lance toute la suite à chaque push.
+  - Chaque test d'attaque a été vu en échec avant le code qui le fait passer, ou, quand la protection existait déjà (étape 7), vérifié par sabotage : on remet la faille dans le code, au moins un test passe au rouge.
+  - Les réponses de refus sont aussi validées contre le contrat (`assertMatchesContract`) : un `401`, `403` ou `429` doit avoir la forme promise par `openapi.yaml`.
+  - Le README explique comment lancer l'API, lancer les tests et utiliser les comptes de démo, avec un tableau attaque, classe de test, réponse attendue.
+- Pourquoi :
+  - Une faille corrigée sans test revient au prochain changement. Le test d'attaque garde la correction en vie, et son nom dit ce qu'il protège (`test_returns_forbidden_problem_when_client_calls_admin_route`).
+  - Un groupe plutôt qu'une suite PHPUnit à part : une suite dupliquerait ces tests quand on lance tout ; le groupe les sélectionne sans les déplacer.
+  - Un test qui ne peut pas échouer ne protège rien : d'où le sabotage systématique, noté dans les preuves de chaque étape.
+- Ce qu'on a écarté, et pourquoi :
+  - Un scanner automatique (OWASP ZAP) : utile en complément, mais il ne connaît pas nos règles métier (à qui appartient une commande, qui peut livrer).
+  - Lancer la collection Bruno en CI : elle sert à la démonstration à la main ; les mêmes scénarios sont déjà couverts par PHPUnit.
