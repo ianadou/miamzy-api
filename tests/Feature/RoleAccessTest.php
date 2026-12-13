@@ -12,8 +12,10 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
+#[Group('attaque')]
 final class RoleAccessTest extends TestCase
 {
     use RefreshDatabase;

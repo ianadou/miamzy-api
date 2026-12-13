@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -34,6 +35,7 @@ final class AuthenticationTest extends TestCase
         $this->assertMatchesContract($response->baseResponse, 'post', '/tokens');
     }
 
+    #[Group('attaque')]
     public function test_puts_no_personal_data_in_token_when_credentials_are_valid(): void
     {
         $user = User::factory()->create(['email' => 'camille@example.com', 'password' => Hash::make(self::PASSWORD)]);
@@ -46,6 +48,7 @@ final class AuthenticationTest extends TestCase
         $this->assertNotContains($user->name, $claims);
     }
 
+    #[Group('attaque')]
     public function test_caps_token_lifetime_at_fifteen_minutes_when_configured_longer(): void
     {
         config(['miamzy.jwt.ttl_seconds' => 86400]);
@@ -83,6 +86,7 @@ final class AuthenticationTest extends TestCase
         $this->assertMatchesContract($response->baseResponse, 'post', '/tokens');
     }
 
+    #[Group('attaque')]
     public function test_returns_same_response_when_account_is_unknown_or_password_is_wrong(): void
     {
         User::factory()->create(['email' => 'camille@example.com', 'password' => Hash::make(self::PASSWORD)]);
@@ -128,6 +132,7 @@ final class AuthenticationTest extends TestCase
         yield 'voir une position' => ['GET', '/v1/couriers/1/position', '/couriers/{courierId}/position'];
     }
 
+    #[Group('attaque')]
     #[DataProvider('protectedRoutes')]
     public function test_returns_unauthenticated_problem_when_token_is_missing(string $method, string $uri, string $contractPath): void
     {
@@ -145,6 +150,7 @@ final class AuthenticationTest extends TestCase
         $this->assertMatchesContract($response->baseResponse, strtolower($method), $contractPath);
     }
 
+    #[Group('attaque')]
     public function test_returns_invalid_token_problem_when_token_is_expired(): void
     {
         $this->signIn();
@@ -170,6 +176,7 @@ final class AuthenticationTest extends TestCase
         $response->assertOk();
     }
 
+    #[Group('attaque')]
     public function test_returns_invalid_token_problem_when_account_no_longer_exists(): void
     {
         $user = $this->signIn();
@@ -180,6 +187,7 @@ final class AuthenticationTest extends TestCase
         $response->assertUnauthorized()->assertHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
     }
 
+    #[Group('attaque')]
     public function test_returns_invalid_token_problem_when_authorization_is_not_a_jwt(): void
     {
         $response = $this->getJson('/v1/orders', ['Authorization' => 'Bearer pas-un-jeton']);
@@ -187,6 +195,7 @@ final class AuthenticationTest extends TestCase
         $response->assertUnauthorized()->assertHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
     }
 
+    #[Group('attaque')]
     public function test_identifies_each_request_by_its_own_token_when_tokens_change(): void
     {
         $camille = User::factory()->create();
@@ -201,6 +210,7 @@ final class AuthenticationTest extends TestCase
         $response->assertUnauthorized();
     }
 
+    #[Group('attaque')]
     public function test_refuses_to_sign_token_when_secret_is_shorter_than_thirty_two_characters(): void
     {
         config(['miamzy.jwt.secret' => 'trop-court']);

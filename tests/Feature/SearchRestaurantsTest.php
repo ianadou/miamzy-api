@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\Restaurant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
+#[Group('attaque')]
 final class SearchRestaurantsTest extends TestCase
 {
     use RefreshDatabase;

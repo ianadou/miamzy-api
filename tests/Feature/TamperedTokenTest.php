@@ -7,9 +7,11 @@ use App\Models\User;
 use Firebase\JWT\JWT;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
+#[Group('attaque')]
 final class TamperedTokenTest extends TestCase
 {
     use RefreshDatabase;

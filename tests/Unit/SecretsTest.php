@@ -3,8 +3,10 @@
 namespace Tests\Unit;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
+#[Group('attaque')]
 final class SecretsTest extends TestCase
 {
     /**

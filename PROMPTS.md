@@ -225,3 +225,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien sur cette étape.
+
+## Étape 11: Des tests d'attaque automatisés
+
+**Ce que j'ai demandé à l'IA :** au moins 6 tests d'attaque automatisés, une seule commande pour tout lancer, et un README qui explique le lancement, les tests et les comptes de démo.
+
+**Ce qu'elle a bien fait :** les tests d'attaque étaient écrits au fil des étapes, avant le code (88 au total). Elle les a regroupés sous une commande, `composer test:attaques`, sur le modèle du groupe `filet` que j'avais créé au TP 1, et ajouté au README un tableau qui relie chaque attaque à sa classe de test et à la réponse attendue.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
