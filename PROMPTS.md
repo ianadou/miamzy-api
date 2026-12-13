@@ -207,3 +207,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien sur cette étape.
+
+## Étape 9: Aucun secret dans le dépôt
+
+**Ce que j'ai demandé à l'IA :** aucun secret dans le code ni dans l'historique, un `.env.example`, une clé de signature d'au moins 32 caractères.
+
+**Ce qu'elle a bien fait :** elle a trouvé le seul secret de l'historique, le mot de passe `miamzy` de la base, et l'a changé au lieu de réécrire l'historique. Elle a aussi écrit un script qui change ce mot de passe sur mon installation sans perdre mes données, plutôt que de tout effacer. Deux de ses propres erreurs ont été repérées en route : la relecture de sécurité automatique a signalé un fichier de mot de passe lisible par tous (`644`), corrigé en `600` ; et son premier test « l'ancien mot de passe est refusé » ne prouvait rien (Postgres fait confiance aux connexions locales du conteneur). Elle l'a refait depuis le conteneur de l'API, là où le mot de passe est vraiment vérifié. Elle a testé l'installation neuve dans une copie à part, sans toucher à mon installation.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
