@@ -296,3 +296,25 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
   - Filtrer les caractères dangereux (apostrophes, mots-clés SQL) : une liste noire est toujours incomplète, et elle refuserait des noms légitimes comme « L'Atelier ».
   - La recherche plein texte de PostgreSQL (`tsvector`) : plus puissante, mais inutile pour 20 restaurants et une recherche par morceau de nom.
   - `whereRaw` avec des `?` : sûr lui aussi, mais Eloquent écrit déjà la requête sans SQL à la main.
+
+## Étape 9 : Aucun secret dans le dépôt
+
+- Ce qu'on a décidé :
+  - Tous les secrets sont lus dans l'environnement (`.env`, ignoré par git). `.env.example` les nomme sans valeur : `APP_KEY`, `JWT_SECRET`, `MIAMZY_DEMO_PASSWORD`, `DB_PASSWORD`.
+  - Un service Docker `secrets` passe avant tous les autres (`docker/secrets.sh`). Il crée `.env` s'il manque et tire au hasard chaque secret vide : 24 octets pour la base, 32 pour la clé de signature (64 caractères hexadécimaux), 12 pour les comptes de démo. `.env` passe en `600`.
+  - Postgres ne reçoit plus son mot de passe par une variable écrite dans `compose.yaml` (`${DB_PASSWORD:-miamzy}`). Il le lit dans `docker/secrets/db_password`, fichier en `600` dans un dossier en `700`, ignoré par git. Le point d'entrée du conteneur le lit en `root` avant de lancer Postgres.
+  - L'ancien mot de passe par défaut, `miamzy`, reste dans l'historique : on ne réécrit pas l'historique, on change le mot de passe. Une installation neuve en tire un au hasard. Une installation existante le change sans perdre ses données avec `scripts/changer-mot-de-passe-base.sh` (`ALTER ROLE`, puis mise à jour de `.env` et du fichier).
+  - La clé de signature fait au moins 32 caractères, sinon l'API refuse de signer comme de vérifier (étape 2).
+  - Des tests vérifient que `.env.example` ne contient aucune valeur secrète, que `.env` et le dossier des secrets sont ignorés, et que `compose.yaml` ne contient pas de mot de passe.
+- Pourquoi :
+  - C'est le cas 8 du bloc 2 : un secret poussé une fois reste dans l'historique et dans tous les clones, même effacé au commit suivant. Retirer le fichier ne suffit pas, il faut changer le secret.
+  - Générer au premier lancement : personne n'a à inventer un mot de passe (il serait faible ou réutilisé), et deux installations n'ont jamais les mêmes secrets.
+  - `miamzy` était un mot de passe de développement, sur une base que Docker n'expose pas hors de son réseau. La règle reste la même : un secret connu de tous se remplace, il ne se cache pas. Réécrire l'historique (`git filter-repo`) casserait les clones et les tags existants sans rendre le secret à nouveau secret.
+  - Un fichier plutôt qu'une variable pour Postgres : la variable de `compose.yaml` apparaît dans `docker inspect` et dans la configuration affichée par `docker compose config`.
+  - `root` lit le fichier : le script d'entrée de l'image Postgres le relit après être passé sous l'utilisateur `postgres`, qui ne pourrait pas lire un fichier en `600`. La relecture automatique de sécurité a signalé la première version, où le fichier était lisible par tous (`644`).
+  - La preuve compare les vraies valeurs de `.env` à tout l'historique sans les afficher : on ne prouve pas l'absence d'une fuite en provoquant une fuite.
+- Ce qu'on a écarté, et pourquoi :
+  - Les `secrets:` de Docker Compose : hors Swarm, ils montent simplement le fichier de l'hôte dans le conteneur ; on retombe sur le même problème de droits.
+  - Réécrire l'historique pour effacer `miamzy` : voir plus haut.
+  - Un coffre à secrets (Vault, gestionnaire du fournisseur cloud) : la bonne réponse en production, disproportionnée pour un projet qui tourne sur un poste avec Docker.
+  - Un outil d'analyse comme gitleaks : il n'est pas installé dans le projet ; la recherche par `git log --all -p` couvre les noms et les vraies valeurs.
