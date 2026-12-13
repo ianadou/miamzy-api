@@ -277,3 +277,22 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
 - Ce qu'on a écarté, et pourquoi :
   - Répondre `422` à tout champ inconnu (`additionalProperties: false` côté requête) : plus strict, mais le contrat devient cassant pour les clients. L'important est que le serveur ne lise pas ces champs.
   - Une route de changement de rôle pour l'administrateur : le sujet ne la demande pas, et la seule façon de devenir livreur ou administrateur reste les comptes de démo.
+
+## Étape 8 : Une recherche sans injection SQL
+
+- Ce qu'on a décidé :
+  - `GET /v1/restaurants?q=` cherche `q` n'importe où dans le nom, sans distinction de casse. C'est une route publique (`#[PublicEndpoint]`), limitée à 20 résultats par ordre alphabétique ; `q` fait 100 caractères au plus, sinon `422`.
+  - La requête est construite par Eloquent : `whereLike('name', '%'.$terme.'%')` dans `app/Queries/SearchRestaurants.php`. Le texte reçu part vers PostgreSQL comme paramètre lié (`ilike ?`), jamais collé dans la chaîne SQL.
+  - `%`, `_` et `\` sont échappés dans le terme : ce sont des caractères ordinaires, pas des jokers.
+  - Pour la démonstration, le seeder donne aux 20 restaurants des noms par type de cuisine, dont trois pizzerias.
+  - Contrat `2.5.0`.
+  - `scripts/sql-recherche.php` affiche la requête et ses paramètres réellement envoyés à la base.
+- Pourquoi :
+  - C'est le cas 7 du bloc 2 : en collant le texte dans la requête, `' OR '1'='1` ferme la chaîne et ajoute une condition toujours vraie, et l'attaquant écrit la fin de notre requête.
+  - Avec un paramètre lié, la base reçoit la requête et le texte séparément : `' OR '1'='1` est cherché tel quel dans les noms, et aucun nom ne le contient.
+  - Échapper les jokers : sans cela, `?q=%` ou `?q=_` renverraient toute la table. Ce n'est pas une injection, mais c'est une recherche qui ne fait pas ce qu'on lui demande.
+  - Un test vérifie que le texte reçu n'apparaît pas dans la requête SQL mais dans ses paramètres. Remettre le code du cas 7 (`whereRaw` avec concaténation) fait passer 4 tests au rouge.
+- Ce qu'on a écarté, et pourquoi :
+  - Filtrer les caractères dangereux (apostrophes, mots-clés SQL) : une liste noire est toujours incomplète, et elle refuserait des noms légitimes comme « L'Atelier ».
+  - La recherche plein texte de PostgreSQL (`tsvector`) : plus puissante, mais inutile pour 20 restaurants et une recherche par morceau de nom.
+  - `whereRaw` avec des `?` : sûr lui aussi, mais Eloquent écrit déjà la requête sans SQL à la main.
