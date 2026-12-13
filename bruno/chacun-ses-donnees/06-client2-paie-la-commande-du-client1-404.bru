@@ -1,0 +1,33 @@
+meta {
+  name: Client 2 paie la commande du client 1 (404)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/orders/{{orderClient1}}/payments
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenClient2}}
+}
+
+headers {
+  Idempotency-Key: {{paymentKey}}
+}
+
+body:json {
+  {
+    "method": "card"
+  }
+}
+
+script:pre-request {
+  bru.setVar("paymentKey", "chacun-" + Date.now());
+}
+
+assert {
+  res.status: eq 404
+}

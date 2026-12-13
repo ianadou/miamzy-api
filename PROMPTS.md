@@ -162,3 +162,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien sur cette étape.
+
+## Étape 4: Chacun ses données
+
+**Ce que j'ai demandé à l'IA :** qu'un client ne voie, ne paie et ne lise que ses propres commandes et son propre profil, et que la ressource d'un autre réponde comme si elle n'existait pas.
+
+**Ce qu'elle a bien fait :** elle a trouvé une fuite que le sujet ne citait pas : les clés d'idempotence étaient partagées entre tous les clients, donc rejouer la clé d'un autre renvoyait sa réponse de paiement. Elle a aussi vu qu'un ancien test (« cache les champs privés dans la liste ») devenait vrai pour rien une fois la liste filtrée (une liste vide ne montre rien), et l'a réécrit pour qu'il vérifie une vraie commande.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.

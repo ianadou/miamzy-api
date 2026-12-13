@@ -193,3 +193,24 @@ Tableau écrit avant le code de l'étape 1, puis tenu à jour. « 404 » veut di
 - Ce qu'on a écarté, et pourquoi :
   - Écrire notre propre vérification de signature : `hash_hmac` et une comparaison à temps constant suffisent en théorie, mais une bibliothèque maintenue et auditée gère déjà les cas pièges (en-tête mal formé, `kid`, algorithmes).
   - Lire l'algorithme dans l'en-tête du jeton pour choisir la clé (`kid`, liste de clés) : une seule clé et un seul algorithme suffisent ici, et c'est la configuration la plus difficile à mal utiliser.
+
+## Étape 4 : Chacun ses données
+
+- Ce qu'on a décidé :
+  - L'identité vient toujours du jeton : les contrôleurs reçoivent l'utilisateur connecté (`#[CurrentUser] User $user`) et le passent aux requêtes et aux actions. Le `userId` du corps de `POST /v1/orders` n'est plus lu : la commande appartient à l'utilisateur du jeton.
+  - Le filtre est dans la requête SQL, pas après : `Order::ownedBy($user)` (les siennes) pour la liste et le paiement, `Order::visibleTo($user)` pour la lecture (les siennes, toutes pour un administrateur). `ShowUserProfile` fait de même pour les profils.
+  - La commande ou le profil d'un autre donne `404`, la même réponse, au mot près, qu'un identifiant qui n'existe pas.
+  - Payer la commande d'un autre donne `404` et ne paie rien.
+  - Les clés d'idempotence appartiennent à un utilisateur (colonne `user_id`, unicité sur `user_id` et `key`).
+  - Contrat `2.1.0` : `userId` retiré de `CreateOrderRequest`, règles de visibilité décrites sur chaque route.
+- Pourquoi :
+  - C'est le cas 1 du bloc 2 (IDOR) : une route qui fait confiance à l'identifiant reçu laisse lire les commandes des autres en changeant un nombre dans l'URL.
+  - `404` plutôt que `403` : un `403` confirmerait que la commande existe et laisserait compter les commandes de la plateforme ; le `404` ne dit rien de plus qu'une commande inexistante.
+  - Filtrer dans la requête, c'est une seule règle pour lire et payer : impossible d'oublier le contrôle dans un contrôleur, et la commande d'un autre n'est même jamais chargée en mémoire.
+  - Les clés d'idempotence étaient globales : un autre client qui rejouait la même clé sur la même URL avec le même corps recevait la réponse enregistrée du premier, donc son paiement. Un test le prouve.
+  - Un index (`user_id`, `id`) sur `orders` sert la liste paginée « mes commandes » sans parcourir la table.
+- Ce qu'on a écarté, et pourquoi :
+  - Une Policy Laravel (`$this->authorize('view', $order)`) : il faut d'abord charger la commande, puis penser à appeler la règle dans chaque contrôleur ; le filtre dans la requête ne s'oublie pas.
+  - Garder `userId` obligatoire et vérifier qu'il est égal à l'utilisateur du jeton : un champ qui ne peut prendre qu'une valeur ne sert à rien.
+  - Faire de la vérification en `403` pour l'administrateur : il voit tout, la question ne se pose pas pour lui ; les refus par rôle sont l'étape 5.
+  - La migration vide les clés d'idempotence existantes : elles ne vivent que 24 heures et n'avaient pas de propriétaire à qui les rattacher.

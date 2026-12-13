@@ -3,6 +3,7 @@
 namespace App\Queries;
 
 use App\Models\Order;
+use App\Models\User;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Pagination\Cursor;
 
@@ -13,8 +14,8 @@ final class ListOrders
     /**
      * @return CursorPaginator<int, Order>
      */
-    public function handle(int $perPage, ?Cursor $cursor): CursorPaginator
+    public function handle(User $owner, int $perPage, ?Cursor $cursor): CursorPaginator
     {
-        return Order::query()->orderByDesc(self::SORT_KEY)->cursorPaginate($perPage, cursor: $cursor)->withQueryString();
+        return Order::query()->ownedBy($owner)->orderByDesc(self::SORT_KEY)->cursorPaginate($perPage, cursor: $cursor)->withQueryString();
     }
 }

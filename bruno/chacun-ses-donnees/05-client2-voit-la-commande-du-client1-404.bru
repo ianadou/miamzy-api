@@ -1,0 +1,20 @@
+meta {
+  name: Client 2 voit la commande du client 1 (404)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/orders/{{orderClient1}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenClient2}}
+}
+
+assert {
+  res.status: eq 404
+}
+

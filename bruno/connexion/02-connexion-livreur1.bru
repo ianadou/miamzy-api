@@ -20,6 +20,8 @@ body:json {
 script:post-response {
   if (res.status === 200) {
     bru.setVar("accessToken", res.body.accessToken);
+    const claims = JSON.parse(require("atob")(res.body.accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    bru.setVar("userId", claims.sub);
   }
 }
 
