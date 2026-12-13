@@ -1,0 +1,19 @@
+meta {
+  name: Partenaire : un autre restaurant (403)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/restaurants/2/orders
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenPartenaire}}
+}
+
+assert {
+  res.status: eq 403
+}

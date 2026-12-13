@@ -1,0 +1,28 @@
+meta {
+  name: Partenaire : crée une commande (403)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/orders
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenPartenaire}}
+}
+
+body:json {
+  {
+    "restaurantId": {{restaurantId}},
+    "items": [
+      { "dishId": 1, "quantity": 1 }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 403
+}

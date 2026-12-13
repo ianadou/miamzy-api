@@ -1,0 +1,28 @@
+meta {
+  name: Connexion admin
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/tokens
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "admin@miamzy.example",
+    "password": "{{demoPassword}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("tokenAdmin", res.body.accessToken);
+  }
+}
+
+assert {
+  res.status: eq 200
+}
