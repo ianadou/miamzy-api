@@ -37,9 +37,11 @@ final class Order extends Model
     #[Scope]
     protected function visibleTo(Builder $query, User $viewer): void
     {
-        if ($viewer->role !== Role::Admin) {
-            $query->where('user_id', $viewer->id);
-        }
+        match ($viewer->role) {
+            Role::Admin => $query,
+            Role::Courier => $query->whereIn('status', [OrderStatus::Paid, OrderStatus::Delivered]),
+            Role::Client => $query->where('user_id', $viewer->id),
+        };
     }
 
     /**

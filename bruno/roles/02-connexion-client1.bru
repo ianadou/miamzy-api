@@ -1,0 +1,28 @@
+meta {
+  name: Connexion client1
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/tokens
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "client1@miamzy.example",
+    "password": "{{demoPassword}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("tokenClient1", res.body.accessToken);
+  }
+}
+
+assert {
+  res.status: eq 200
+}

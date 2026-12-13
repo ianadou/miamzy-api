@@ -1,13 +1,17 @@
 meta {
   name: Envoyer une position
   type: http
-  seq: 1
+  seq: 3
 }
 
 put {
   url: {{baseUrl}}/couriers/{{courierId}}/position
   body: json
-  auth: inherit
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenLivreur2}}
 }
 
 body:json {

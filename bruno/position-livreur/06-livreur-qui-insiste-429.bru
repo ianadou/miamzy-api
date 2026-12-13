@@ -1,13 +1,17 @@
 meta {
   name: Livreur qui envoie trop vite (429)
   type: http
-  seq: 4
+  seq: 6
 }
 
 put {
   url: {{baseUrl}}/couriers/{{floodingCourierId}}/position
   body: json
-  auth: inherit
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenLivreur1}}
 }
 
 body:json {
@@ -25,7 +29,7 @@ script:pre-request {
   const send = () => bru.sendRequest({
     method: "PUT",
     url: `${bru.getEnvVar("baseUrl")}/couriers/${bru.getEnvVar("floodingCourierId")}/position`,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${bru.getVar("tokenLivreur1")}` },
     data: { latitude: 45.764, longitude: 4.8357 }
   });
   const first = await send();

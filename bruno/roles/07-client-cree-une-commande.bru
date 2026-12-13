@@ -1,0 +1,32 @@
+meta {
+  name: Client : crée une commande
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/orders
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenClient1}}
+}
+
+body:json {
+  {
+    "restaurantId": {{restaurantId}},
+    "items": [
+      { "dishId": 1, "quantity": 1 }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+vars:post-response {
+  orderToDeliver: res.body.id
+}

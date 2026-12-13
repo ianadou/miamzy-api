@@ -3,6 +3,7 @@
 namespace Tests;
 
 use App\Auth\UserTokens;
+use App\Models\Courier;
 use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Str;
@@ -19,6 +20,16 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         config(['miamzy.demo_password' => Str::random(24), 'miamzy.jwt.secret' => Str::random(64)]);
+    }
+
+    protected function signInAsCourier(?Courier $courier = null): Courier
+    {
+        $account = User::factory()->courier()->create();
+        $courier ??= Courier::factory()->create();
+        $courier->forceFill(['user_id' => $account->id])->save();
+        $this->signIn($account);
+
+        return $courier;
     }
 
     protected function signIn(?User $user = null): User

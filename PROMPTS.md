@@ -171,3 +171,12 @@ Avant tout code, j'ai donné à l'IA mes propres règles de travail, rédigées 
 
 **Ce que j'ai dû corriger, et pourquoi :**
 - Rien sur cette étape.
+
+## Étape 5: Des routes réservées à certains rôles
+
+**Ce que j'ai demandé à l'IA :** une route d'administration refusée aux clients, la livraison réservée aux livreurs, et un refus par défaut.
+
+**Ce qu'elle a bien fait :** elle a mis le refus par défaut dans le code (une route sans déclaration répond `403`) et l'a fait vérifier par un test qui parcourt toutes les routes, plutôt que de compter sur la vigilance. Elle a aussi refermé la position des livreurs, qu'un client pouvait encore modifier, et vérifié chaque règle par sabotage.
+
+**Ce que j'ai dû corriger, et pourquoi :**
+- Rien sur cette étape.
